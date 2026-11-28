@@ -529,6 +529,41 @@ object PlaceScout {
     )
 
     /**
+     * The two discovery sources, as one list: one record per place, with everything each knew.
+     *
+     * Google answers with names and what reviewers say, and often no address; the map answers with
+     * a website, an address and a category, and no prose. Taking whichever answered first — which
+     * the app did — threw away the other one's places entirely, and the source it threw away was
+     * the one that had the town's only wine bar. A place both named keeps the reviewer clause from
+     * one and the address from the other.
+     */
+    fun merged(primary: List<Venue>, more: List<Venue>): List<Venue> {
+        val out = LinkedHashMap<String, Venue>()
+        for (venue in primary + more) {
+            val key = fold(venue.name)
+            if (key.isBlank()) continue
+            val seen = out[key]
+            if (seen == null) {
+                out[key] = venue
+                continue
+            }
+            out[key] = seen.copy(
+                url = seen.url.ifBlank { venue.url },
+                title = seen.title.ifBlank { venue.title },
+                snippet = seen.snippet.ifBlank { venue.snippet },
+                address = seen.address.ifBlank { venue.address },
+                hours = seen.hours.ifBlank { venue.hours },
+                closed = seen.closed.ifBlank { venue.closed },
+                review = seen.review.ifBlank { venue.review },
+                town = seen.town.ifBlank { venue.town },
+                wine = maxOf(seen.wine, venue.wine),
+                snippetOnly = seen.snippetOnly && venue.snippetOnly
+            )
+        }
+        return out.values.toList()
+    }
+
+    /**
      * The confirmed places as the model reads them: open ones first, then the ones whose pages
      * actually talk about wine.
      */
@@ -1020,8 +1055,16 @@ object PlaceScout {
         if (venue.hours.isNotBlank()) score += 2
         val kind = fold(venue.snippet)
         if (SIT_DOWN.any { kind.contains(it) }) score += 1
+        val all = fold("${venue.name} $kind")
+        // A place the map tags as a wine bar or a wine shop is the answer a wine question is
+        // asking for; a pub that happens to list wine is not the same thing, and it was winning
+        // on having hours while the wine bar had none recorded.
+        if (WINE_PLACES.any { all.contains(it) }) score += 4
         return score
     }
+
+    /** The map's own words for somewhere whose point is wine. */
+    private val WINE_PLACES = listOf("shop wine", "shop/wine", "wine bar", "winery", "wine shop")
 
     /**
      * Whether the page read is about this place at all.
@@ -1142,9 +1185,10 @@ object PlaceScout {
             // Whose words these are, in the sentence rather than as a field label: reviewers'
             // praise is why a reader would go, and a quote that cannot be checked is not evidence.
             val quote = pageQuote(venue)
+            val review = quotedReview(venue.review, pick.why)
             when {
-                venue.review.isNotBlank() ->
-                    append(" Reviewers say “").append(venue.review.trim().trimEnd('.')).append("”")
+                review.isNotBlank() ->
+                    append(" Reviewers say “").append(review).append("”")
                 quote.isNotBlank() && venue.snippetOnly ->
                     append(" Its listing says “").append(quote).append("”")
                 quote.isNotBlank() ->
@@ -1162,6 +1206,35 @@ object PlaceScout {
         if (note.isNotBlank()) append("\n\n").append(note)
         // The town and why it was that town are appended by [Report.text], so every reply says
         // it once — picked, empty, or unreadable alike.
+    }
+
+    /**
+     * The reviewers' clause, or "" when the reason already says it.
+     *
+     * A live reply read *"Reviewers praise the wine list and happy hour specials here… Reviewers
+     * say “reviewers praise its wine list and happy hour specials”"* — the same fact twice, the
+     * second time with the word "reviewers" in it twice. The model writes the reason from this
+     * clause, so it usually covers it; the quote is only printed when it adds something, and its
+     * own "reviewers say" lead-in is dropped when it is.
+     */
+    fun quotedReview(review: String, why: String): String {
+        val clause = review.trim()
+            .replace(
+                Regex(
+                    "(?i)^(reviewers?|reviews?|people|guests|locals|diners)\\s+" +
+                        "(say|says|praise|praises|mention|mentions|note|notes|love|loves|like|likes|" +
+                        "call|calls|rate|rates|describe|describes)\\b\\s*"
+                ),
+                ""
+            )
+            .trim()
+            .trimEnd('.', ' ', ',')
+        if (clause.length < 12) return ""
+        val said = fold(why)
+        val words = fold(clause).split(' ').filter { it.length > 3 }
+        if (words.isNotEmpty() && words.count { said.contains(it) } * 10 >= words.size * 7) return ""
+        // Lower case as it stands: it follows a quote mark, not a full stop.
+        return clause
     }
 
     /**

@@ -178,11 +178,15 @@ Gemini or Groq — with your own key.
   `generateContent` call with the `google_search` tool): the places Google names for that town are
   the candidates, and each citation is resolved past Google's redirect to the venue's own site. It
   finds the restaurants with serious lists that a map cannot, because a map only knows what a
-  volunteer tagged "wine". The prompt asks for names and towns, not websites — a small town's one
-  wine bar often has no site — so a name that arrives without a cited page is searched for on its
-  own and has to be confirmed by that search before it goes any further. Without a Gemini key — or
-  when grounding returns nothing — the map is the second opinion: OpenStreetMap entries inside the
-  town's own boundary (Nominatim, with Overpass as the third). A place question is **not** judged by
+  volunteer tagged "wine". The prompt asks for names, towns and what reviewers say about each, not
+  websites — a small town's one wine bar often has no site — so a name that arrives without a cited
+  page is searched for on its own and has to be confirmed by that search before it goes any
+  further. **Both sources answer and their answers are merged**: the map (OpenStreetMap inside the
+  town's own boundary, Nominatim with Overpass) runs as well, because it knows the bar Google left
+  out — one Tigard question came back with two pubs while the town's only wine bar sat in the map
+  with a website and an address, never asked for. A place both name keeps the reviewers' words from
+  one and the address from the other, and a place the map tags as a wine bar or wine shop is read
+  before a pub that happens to list wine. A place question is **not** judged by
   the taste file: a wine bar is a wine bar whatever is in the cellar at home, so that question reads
   the place and its reviews, never your bottles. Grounding asks for three fields per line — `Place
   Name | Town | what reviewers say about it` — and the reviewer clause is what the reply quotes back.

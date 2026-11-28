@@ -3,6 +3,27 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.65: ask the map as well, and say the reason once
+
+**Asked for a wine bar in Tigard, the app recommended two pubs while Google showed the town's wine
+bar, open, with forty-eight reviews.** Google's grounding answered that question with *Three Mermaids
+Pub* and *Hops on Tap*, neither of which is in OpenStreetMap — and the app returned that list the
+moment it was non-empty. The one source that had **Sip D'Vine** was never asked: an Overpass query
+for Tigard's wine places returns exactly one element, `shop=wine`, 12200 Southwest Main Street, with
+`website=http://www.sipdvine.com/` — a live page that says “Specializing in Northwest Wines”, names
+the Main Street address and prints its hours, so it would have passed every check the app has. It
+was simply never a candidate.
+
+Discovery now merges both answers instead of stopping at the first: Google's names and reviewers'
+words, the map's websites and addresses, one record per place. A place named by both keeps the
+reviewer clause from one and the address and hours from the other, and a place the map tags as a
+wine bar or wine shop is read before a pub that merely lists wine.
+
+The reply also said the same thing twice: the model's reason paraphrased the reviewer clause and
+then the app quoted the clause verbatim — *Reviewers say “reviewers praise its wine list and happy
+hour specials”*. The clause is now printed only when it adds something the reason does not already
+say, and its own “reviewers say” lead-in is dropped when it is.
+
 ### 1.2.64: a place question is about the place
 
 **Asked for a wine bar, the reply argued with the reader's taste and then offered a restaurant twenty

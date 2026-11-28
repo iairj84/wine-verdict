@@ -499,6 +499,75 @@ class PlaceScoutTest {
     }
 
     @Test
+    fun googlesPlacesAndTheMapsPlacesAreBothKept() {
+        // The Tigard failure: Google named two pubs and the map's one wine bar — with a website and
+        // an address — was never looked for, because grounding's answer ended discovery.
+        val fromGoogle = listOf(
+            PlaceScout.Venue(
+                "Three Mermaids Pub",
+                "",
+                review = "praised for its wine list and happy hour",
+                town = "Tigard, Oregon"
+            )
+        )
+        val fromMap = listOf(
+            PlaceScout.Venue(
+                "Sip D'Vine",
+                "https://www.sipdvine.com/",
+                snippet = "shop/wine",
+                address = "12200 Southwest Main Street, Tigard, OR"
+            )
+        )
+        assertEquals(
+            listOf("Three Mermaids Pub", "Sip D'Vine"),
+            PlaceScout.merged(fromGoogle, fromMap).map { it.name }
+        )
+        // The same place named by both keeps the reviewer clause and the map's address.
+        val both = PlaceScout.merged(
+            fromGoogle,
+            listOf(fromMap.single().copy(name = "Three Mermaids Pub", hours = "11:00-23:00"))
+        )
+        assertEquals(1, both.size)
+        assertEquals("praised for its wine list and happy hour", both.single().review)
+        assertEquals("12200 Southwest Main Street, Tigard, OR", both.single().address)
+        assertEquals("11:00-23:00", both.single().hours)
+    }
+
+    @Test
+    fun aWineBarTheMapTagsAsOneIsReadBeforeAPubWithHours() {
+        val pub = PlaceScout.Venue(
+            "Hops on Tap",
+            "https://hops.example/",
+            snippet = "pub · Mo-Su 11:00-23:00",
+            hours = "Mo-Su 11:00-23:00"
+        )
+        val wineBar = PlaceScout.Venue(
+            "Sip D'Vine",
+            "https://www.sipdvine.com/",
+            snippet = "shop/wine"
+        )
+        assertEquals(listOf(wineBar, pub), PlaceScout.rank(listOf(pub, wineBar)))
+    }
+
+    @Test
+    fun theReviewerClauseIsNotSaidTwice() {
+        // From a live reply: the why paraphrased the clause and the app quoted it anyway.
+        val why = "Reviewers praise the wine list and happy hour specials here. It offers a " +
+            "diverse, rotating selection of wines alongside burgers and pastas."
+        val clause = "reviewers praise its wine list and happy hour specials"
+        assertEquals("", PlaceScout.quotedReview(clause, why))
+        // A clause that adds something is still quoted, without its own lead-in and with a capital.
+        assertEquals(
+            "a bottle shop with a bar in it, open until 9 on Fridays",
+            PlaceScout.quotedReview(
+                "reviewers say a bottle shop with a bar in it, open until 9 on Fridays.",
+                "a bottle shop with a bar in it"
+            )
+        )
+        assertEquals("", PlaceScout.quotedReview("praise", "anything"))
+    }
+
+    @Test
     fun placesWithHoursAndSomewhereToSitAreReadFirst() {
         val shop = PlaceScout.Venue("E&R Wine Shop", "https://www.erwineshop.com/", snippet = "shop/wine")
         val bar = PlaceScout.Venue(

@@ -322,16 +322,12 @@ class AiClient(
             val key = PlaceScout.cacheKey(ask)
             placeCache.get(key)?.let { return it }
 
-            // Google first, when the phone has a Gemini key. Its search grounding knows the
-            // restaurants with serious lists that the map cannot see (the map only finds what a
-            // volunteer tagged "wine"), and the pages it cites are what the research then reads.
-            // The map is the second opinion, not the other way round: it is the source that needed
-            // a mirror, a rate-limit apology and a category guess to work at all.
+            // Both sources answer, and their answers are merged: Google's grounding knows the
+            // restaurants the map cannot see, and the map knows the wine bar Google left out.
+            // Returning the grounded list the moment it was non-empty is how a Tigard question
+            // came back with two pubs while the town's only wine bar — in the map, with a website
+            // and an address — was never asked for at all.
             val cited = groundedVenues(ask)
-            if (cited.isNotEmpty()) {
-                placeCache.put(key, cited)
-                return cited
-            }
 
             var refusal: AiException? = null
             val mapped = try {
@@ -343,10 +339,12 @@ class AiClient(
                 refusal = AiException(OsmPlaces.BUSY, retryable = true)
                 emptyList()
             }
-            val found = if (mapped.isNotEmpty()) mapped else try {
-                searchVenues(ask)
-            } catch (e: AiException) {
-                throw refusal ?: e
+            val found = PlaceScout.merged(cited, mapped).ifEmpty {
+                try {
+                    searchVenues(ask)
+                } catch (e: AiException) {
+                    throw refusal ?: e
+                }
             }
             if (found.isEmpty() && refusal != null) throw refusal
             if (found.isNotEmpty()) placeCache.put(key, found)
