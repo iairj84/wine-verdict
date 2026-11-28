@@ -353,7 +353,7 @@ fun WineDetailScreen(wineId: String?, onBack: () -> Unit, onEdit: (String) -> Un
                         modifier = Modifier.size(18.dp)
                     )
                 },
-                shape = RoundedCornerShape(50),
+                shape = MaterialTheme.shapes.small,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,
                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant,

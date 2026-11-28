@@ -161,9 +161,20 @@ primary action, the scan's **Camera** button. Everything else is warm paper (#F7
 cards held by a 1dp hairline instead of a shadow, because shadows turned the cellar page into eleven
 separate objects where hairlines leave one page.
 
-Typography is Noto Serif at book weight for names, headings and numbers — bold serif reads as a
-masthead, regular reads as a bottle label — with the sans kept for facts and 11sp letterspaced
-capitals for the four labels on the cellar plaque.
+Typography is one bundled serif and one bundled sans, each with one job. Instrument Serif at book
+weight carries display and headline only — bold serif reads as a masthead, regular reads as a bottle
+label — and Barlow carries everything from title down: facts, rows, prices, numbers and the 11sp
+letterspaced capitals on the cellar plaque. Both ship in the APK, because `FontFamily.Serif` is not
+a typeface but the platform's generic alias, and it resolved to whatever the manufacturer preferred:
+the app's signature looked different on every phone and could not be tuned. All fifteen Material
+roles are defined, so no role falls back to Roboto's metrics under headings set at −0.6sp, and
+Barlow's figures are tabular (`tnum`), so a count moving from 9 to 10 does not shift the line it
+sits on. Corners are a 4dp ladder — 4/8/12/16/24 — and a chip is an 8dp stamp, because the theme's
+own rule is that near-square reads as a printed label while a 50% pill reads as a generic app.
+
+The cellar list is the one place that is deliberately not cards: a bottle is a title, its facts as
+quiet labels, and a hairline that belongs to the row. As a bordered card carrying two to four pills,
+a star and a button it had eight outlines in one line, which is a stack of tiles rather than a page.
 
 The mark is the glass a verdict is poured into: a goblet whose bowl tapers to a point, so the
 silhouette is a V as well as a glass, with the wine drawn as one brass level inside a claret rim.

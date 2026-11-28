@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -276,7 +275,9 @@ fun CellarScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            // The wine rows are hairlines carrying their own rule, so the gap between them is zero.
+            // The controls above keep their air through their own modifier instead.
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             val available = update
             if (available != null && UpdateOffer.show(available.version, dismissedVersion)) {
@@ -286,7 +287,8 @@ fun CellarScreen(
                         onDismiss = {
                             dismissedVersion = available.version
                             AppGraph.settings.dismissedUpdate = available.version
-                        }
+                        },
+                        modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
             }
@@ -295,7 +297,8 @@ fun CellarScreen(
                     bottles = stats.bottles,
                     wines = stats.distinctWines,
                     ready = stats.readyToDrink,
-                    value = if (showValue) formatMoney(stats.invested, stats.currency) else null
+                    value = if (showValue) formatMoney(stats.invested, stats.currency) else null,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
             // Below the cellar's own numbers rather than above them: an update is urgent and a
@@ -315,7 +318,8 @@ fun CellarScreen(
                         onDismiss = {
                             nudgeDismissedAt = System.currentTimeMillis()
                             AppGraph.settings.backupNudgeDismissedAt = nudgeDismissedAt
-                        }
+                        },
+                        modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
             }
@@ -326,6 +330,7 @@ fun CellarScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(bottom = 12.dp)
                             .clickable(onClick = onOpenLists),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface
@@ -363,7 +368,9 @@ fun CellarScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
                     singleLine = true,
                     placeholder = { Text("Search producer, grape, region, shelf…") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
@@ -373,13 +380,15 @@ fun CellarScreen(
                 FilterChipRow(
                     options = CellarFilter.entries.map { it.label },
                     selected = filter.label,
-                    onSelect = { label -> filterLabel = label }
+                    onSelect = { label -> filterLabel = label },
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
             item {
                 SortRow(
                     selected = sort,
-                    onSelect = { option -> sortLabel = option.label }
+                    onSelect = { option -> sortLabel = option.label },
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
             if (visible.isEmpty()) {
@@ -409,11 +418,12 @@ fun CellarScreen(
                             else ->
                                 "No bottle in the cellar matches those words. To add one you do not " +
                                     "own yet, tap + — everything you record stays on this phone."
-                        }
+                        },
+                        modifier = Modifier.padding(top = 12.dp)
                     )
                 }
             } else {
-                items(visible, key = { it.id }) { wine ->
+                itemsIndexed(visible, key = { _, wine -> wine.id }) { index, wine ->
                     WineRow(
                         wine = wine,
                         locationName = data.locationName(wine.locationId),
@@ -423,7 +433,8 @@ fun CellarScreen(
                         onDrank = {
                             scope.launch { AppGraph.cellar.adjustQuantity(wine.id, -1) }
                             drankId = wine.id
-                        }
+                        },
+                        isLast = index == visible.lastIndex
                     )
                 }
             }
@@ -713,10 +724,16 @@ private fun CandidateCard(
  * the cellar instead of as another tile beside the bottles.
  */
 @Composable
-private fun StatsCard(bottles: Int, wines: Int, ready: Int, value: String?) {
+private fun StatsCard(
+    bottles: Int,
+    wines: Int,
+    ready: Int,
+    value: String?,
+    modifier: Modifier = Modifier
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(6.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraSmall,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
         colors = CardDefaults.cardColors(
             // At night the bright claret would become a pink slab, so the label goes to its deep
@@ -740,7 +757,7 @@ private fun StatsCard(bottles: Int, wines: Int, ready: Int, value: String?) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatRow("$bottles", "BOTTLES")
@@ -752,7 +769,7 @@ private fun StatsCard(bottles: Int, wines: Int, ready: Int, value: String?) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 18.dp, horizontal = 8.dp),
+                    .padding(vertical = 16.dp, horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -818,9 +835,13 @@ private fun StatRow(value: String, label: String) {
  * is doing without being opened — and "House order" is the cellar's own, not a neutral sort.
  */
 @Composable
-private fun SortRow(selected: CellarSort, onSelect: (CellarSort) -> Unit) {
+private fun SortRow(
+    selected: CellarSort,
+    onSelect: (CellarSort) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier = modifier) {
         TextButton(
             onClick = { open = true },
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -865,7 +886,11 @@ private fun SortRow(selected: CellarSort, onSelect: (CellarSort) -> Unit) {
  * still asks its own question, so nothing installs behind the user's back.
  */
 @Composable
-private fun UpdateAvailableCard(release: Updater.Release, onDismiss: () -> Unit) {
+private fun UpdateAvailableCard(
+    release: Updater.Release,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val scope = rememberCoroutineScope()
     var progress by remember { mutableStateOf<Float?>(null) }
     var apk by remember { mutableStateOf<File?>(null) }
@@ -911,7 +936,7 @@ private fun UpdateAvailableCard(release: Updater.Release, onDismiss: () -> Unit)
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
     ) {
@@ -986,9 +1011,14 @@ private fun UpdateAvailableCard(release: Updater.Release, onDismiss: () -> Unit)
  * every launch is a card that is ignored.
  */
 @Composable
-private fun BackupNudgeCard(words: String, onExport: () -> Unit, onDismiss: () -> Unit) {
+private fun BackupNudgeCard(
+    words: String,
+    onExport: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {

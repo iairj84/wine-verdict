@@ -3,6 +3,33 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.66: one face for the label, one for the ledger
+
+**The app looked assembled rather than designed, and the type was most of the reason.** Headings were
+set in `FontFamily.Serif` — not a typeface but the platform's generic alias, which resolves to Noto
+Serif on a Pixel and to whatever the manufacturer substituted elsewhere, so the app's most
+distinctive idea rendered differently on every phone and could not be tuned. Body text stayed on
+Material's defaults, Roboto at 0.25–0.4sp tracking, which fought the headings' tightened −0.6sp; and
+only 7 of the 15 type roles were defined at all.
+
+Instrument Serif (the label) and Barlow (the ledger) now ship inside the APK under the OFL — book
+weight for display and headline, regular / medium / semibold for everything from title down — and all
+fifteen roles are set. Barlow's figures are tabular, so a count going from 9 to 10 no longer shifts
+its line, and a column of prices lines up without the app guessing.
+
+Shapes followed the type. The theme has said since it was written that near-square reads as a printed
+label and round pills read as a generic app, while every chip, badge and pill forced a 50% radius: the
+most repeated element on every screen was the one thing outside the scale. Corners are now a 4dp
+ladder (4 / 8 / 12 / 16 / 24), the pills are 8dp stamps, and the three paddings that had drifted to
+14 and 18dp are back on the same ladder.
+
+The cellar rows lost their cards. A bottle was a bordered card holding two to four pills, a star, a
+caption and a button — eight outlines in one row — and it is now type and one hairline, with the
+verdict badge the only thing carrying colour. The rule belongs to the row rather than to the gap
+between rows, so the list reads as one page instead of a stack of tiles.
+
+Motion and edge-to-edge are the next pass, not this one.
+
 ### 1.2.65: ask the map as well, and say the reason once
 
 **Asked for a wine bar in Tigard, the app recommended two pubs while Google showed the town's wine

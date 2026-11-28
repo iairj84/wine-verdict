@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
@@ -30,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -118,10 +118,11 @@ fun DrinkBadge(status: DrinkStatus, modifier: Modifier = Modifier) {
         DrinkStatus.PAST -> scheme.onErrorContainer
         else -> scheme.onSurfaceVariant
     }
-    Surface(color = background, shape = RoundedCornerShape(50), modifier = modifier) {
+    // A stamp, not a pill: the theme's 8dp corner is the shape of everything the app asserts.
+    Surface(color = background, shape = MaterialTheme.shapes.small, modifier = modifier) {
         Text(
             text = status.label,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
             color = foreground
         )
@@ -132,12 +133,12 @@ fun DrinkBadge(status: DrinkStatus, modifier: Modifier = Modifier) {
 fun Pill(text: String, modifier: Modifier = Modifier, color: Color? = null) {
     Surface(
         color = color ?: MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(50),
+        shape = MaterialTheme.shapes.small,
         modifier = modifier
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -166,7 +167,7 @@ fun VerdictChips(rating: Int?, modifier: Modifier = Modifier, onRating: (Int?) -
                 selected = chosen,
                 onClick = { onRating(if (chosen) null else verdict.rating) },
                 label = { Text(verdict.label) },
-                shape = RoundedCornerShape(50),
+                shape = MaterialTheme.shapes.small,
                 // The chosen word is the claret stamp, exactly as the filters read.
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,
@@ -393,21 +394,34 @@ fun LabeledValue(label: String, value: String) {
     }
 }
 
+/**
+ * A bottle as a line in the ledger.
+ *
+ * It used to be a bordered card carrying two to four pills, a star, a caption and a button — eight
+ * outlines in one row, which left the eye nowhere to land. A row is type and one hairline now: the
+ * title carries the weight, the verdict keeps the only colour that says something, and the facts
+ * are quiet text. The rule belongs to the row rather than to the gap between rows, so the list
+ * reads as one page instead of a stack of tiles.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WineRow(
     wine: Wine,
     locationName: String,
     onClick: () -> Unit,
-    onDrank: (() -> Unit)? = null
+    onDrank: (() -> Unit)? = null,
+    isLast: Boolean = false
 ) {
-    Card(
+    val scheme = MaterialTheme.colorScheme
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            modifier = Modifier.padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = wine.title,
@@ -418,31 +432,47 @@ fun WineRow(
                     Icon(
                         Icons.Filled.Star,
                         contentDescription = "Loved",
-                        tint = MaterialTheme.colorScheme.secondary
+                        tint = scheme.secondary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
             Text(
                 text = wine.subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // Wraps rather than pushing the last fact off the edge at large text.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Pill(if (wine.quantity > 0) "${wine.quantity} btl" else "none left")
+                DrinkBadge(wine.drinkStatus())
+                Text(
+                    text = when {
+                        wine.quantity <= 0 -> "None left"
+                        wine.quantity == 1 -> "1 bottle"
+                        else -> "${wine.quantity} bottles"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
                 // Said here as well as filtered for above it, so a bottle that wants buying is
                 // recognisable in All rather than only in the one view that asks for it.
                 if (wine.toBuy) {
-                    Pill("To buy", color = MaterialTheme.colorScheme.tertiaryContainer)
+                    Text(
+                        text = "To buy",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.secondary
+                    )
                 }
-                Text(
-                    text = locationName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                DrinkBadge(wine.drinkStatus())
+                if (locationName.isNotBlank()) {
+                    Text(
+                        text = locationName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.outline
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -455,7 +485,7 @@ fun WineRow(
                         ""
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = scheme.outline,
                     modifier = Modifier.weight(1f)
                 )
                 // The one thing done to a bottle often enough to earn a tap on the list itself.
@@ -464,12 +494,15 @@ fun WineRow(
                 if (onDrank != null && wine.quantity > 0) {
                     TextButton(
                         onClick = onDrank,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) {
                         Text("Drank one", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
+        }
+        if (!isLast) {
+            HorizontalDivider(thickness = 1.dp, color = scheme.outlineVariant)
         }
     }
 }
@@ -478,9 +511,11 @@ fun WineRow(
 fun FilterChipRow(
     options: List<String>,
     selected: String,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     LazyRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(vertical = 2.dp)
     ) {
@@ -489,7 +524,7 @@ fun FilterChipRow(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 label = { Text(option) },
-                shape = RoundedCornerShape(50),
+                shape = MaterialTheme.shapes.small,
                 // The chosen filter is the claret stamp; the rest are ruled outlines on paper.
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,

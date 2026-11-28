@@ -9,10 +9,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wineverdict.app.R
 
 /*
  * The brand is a cellar ledger: warm paper, one claret label, a brass rule.
@@ -88,60 +91,151 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
-private val base = Typography()
-private val Serif = FontFamily.Serif
+/*
+ * Two faces, each doing one job.
+ *
+ * Instrument Serif is the label: high-contrast, tight, unapologetic at display sizes, and only ever
+ * set at book weight — the sizes carry the hierarchy, the way a wine label does. Barlow is the
+ * ledger: a low-contrast grotesque that stays legible at 11sp, and carries the figures.
+ *
+ * Both ship inside the APK. `FontFamily.Serif` was the platform's generic alias, which resolves to
+ * a different face on every manufacturer's phone; the app's most distinctive idea cannot be
+ * whatever the device happens to prefer.
+ */
+private val Label = FontFamily(Font(R.font.instrument_serif_regular, FontWeight.Normal))
 
-// Serif at book weight, not bold: the sizes carry the hierarchy, the way a wine label does.
+private val Ledger = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold)
+)
+
+/**
+ * Tabular figures on everything numerable.
+ *
+ * A count that changes from 9 to 10 must not shove the rest of its line sideways, and a column of
+ * prices should line up on the decimal without the app knowing where it is. Barlow carries the
+ * feature; the serif does not, which is why every number is set in the ledger face.
+ */
+private fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")
+
 private val WineVerdictTypography = Typography(
-    displaySmall = base.displaySmall.copy(
-        fontFamily = Serif,
+    // Display and headline: the label. Book weight, tightened as the size grows.
+    displayLarge = TextStyle(
+        fontFamily = Label,
+        fontWeight = FontWeight.Normal,
+        fontSize = 52.sp,
+        lineHeight = 56.sp,
+        letterSpacing = (-1.0).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = Label,
+        fontWeight = FontWeight.Normal,
+        fontSize = 44.sp,
+        lineHeight = 48.sp,
+        letterSpacing = (-0.8).sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = Label,
         fontWeight = FontWeight.Normal,
         fontSize = 38.sp,
         lineHeight = 44.sp,
         letterSpacing = (-0.6).sp
     ),
-    headlineMedium = base.headlineMedium.copy(
-        fontFamily = Serif,
+    headlineLarge = TextStyle(
+        fontFamily = Label,
+        fontWeight = FontWeight.Normal,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.5).sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = Label,
         fontWeight = FontWeight.Normal,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.4).sp
     ),
-    headlineSmall = base.headlineSmall.copy(
-        fontFamily = Serif,
+    headlineSmall = TextStyle(
+        fontFamily = Label,
         fontWeight = FontWeight.Normal,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.3).sp
     ),
-    titleLarge = base.titleLarge.copy(
-        fontFamily = Serif,
-        fontWeight = FontWeight.Normal,
+    // Title and below: the ledger. Sans, so figures are tabular and 11sp stays readable.
+    titleLarge = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Medium,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleMedium = base.titleMedium.copy(
+        letterSpacing = (-0.3).sp
+    ).tabular(),
+    titleMedium = TextStyle(
+        fontFamily = Ledger,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
+        letterSpacing = 0.0.sp
+    ).tabular(),
+    titleSmall = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.1.sp
-    ),
-    labelSmall = base.labelSmall.copy(
+    ).tabular(),
+    bodyLarge = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.0.sp
+    ).tabular(),
+    bodyMedium = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        letterSpacing = 0.1.sp
+    ).tabular(),
+    bodySmall = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.15.sp
+    ).tabular(),
+    labelLarge = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.2.sp
+    ).tabular(),
+    labelMedium = TextStyle(
+        fontFamily = Ledger,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp
+    ).tabular(),
+    labelSmall = TextStyle(
+        fontFamily = Ledger,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.5.sp
-    )
+    ).tabular()
 )
 
-// Near-square shapes read as a printed label; the old 12-20dp pills read as a generic app.
+// A 4dp ladder, so a corner is either a stamp or a page and never a third thing in between.
 private val WineVerdictShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable
