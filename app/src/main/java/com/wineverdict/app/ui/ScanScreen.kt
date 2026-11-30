@@ -1218,7 +1218,7 @@ fun ScanScreen(onReview: () -> Unit) {
                         Text(
                             if (waitedFor > 0L) {
                                 "Waiting ${(waitedFor + 999) / 1000}s for $providerName's " +
-                                    "per-minute free-tier limit"
+                                    "per-minute limit"
                             } else {
                                 stage.ifBlank { "Reading the photo" }
                             },
@@ -2400,7 +2400,7 @@ private fun Countdown(until: Long) {
     val seconds = ((until - now) / 1000).coerceAtLeast(0)
     if (seconds > 0) {
         Text(
-            "Waiting ${seconds}s for the free-tier token budget — nothing to do.",
+            "Waiting ${seconds}s for the per-minute budget — nothing to do.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
