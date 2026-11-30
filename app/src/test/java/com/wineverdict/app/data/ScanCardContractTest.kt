@@ -1,6 +1,7 @@
 package com.wineverdict.app.data
 
 import com.wineverdict.app.ai.ScanParsing
+import com.wineverdict.app.ai.withFinePrint
 import com.wineverdict.app.model.Wine
 import com.wineverdict.app.model.WineType
 import org.junit.Assert.assertEquals
@@ -198,5 +199,107 @@ class ScanCardContractTest {
             "a real producer name withholds the invented-brand half",
             GateVerdict.UNKNOWN, place("Napa Valley", "Prospice", 25.0)
         )
+    }
+
+    // ---- 2026-11-30 (D1–D4): the polish pass on the same card --------------------------------
+
+    private fun innisfreeScan() = ScanParsing.parseLabel(
+        """{"wine_found":true,"producer":"Innisfree","name":"Cabernet Sauvignon","vintage":2023,
+           |"type":"red","country":"United States","region":"California","appellation":"",
+           |"grapes":["Cabernet Sauvignon"],"alcohol":14.5,"price_estimate":25,
+           |"expert_notes":"A classic Napa Cabernet, though at 14.5% it sits slightly above your preferred alcohol threshold.",
+           |"fit_reason":"At 14.5% this is slightly above the 14.0% you set.",
+           |"label_text":"INNISFREE\nCabernet Sauvignon\nNAPA VALLEY\n2023\nALC. 14.5% BY VOL",
+           |"next_tip":"A photo of the back label would reveal the volume and barcode.",
+           |"uncertain_fields":["appellation"]}""".trimMargin(),
+        "USD"
+    )
+
+    // 13. The next step names a gate's input, never the volume or barcode no gate reads.
+    @Test
+    fun theToBeSureBoxAsksOnlyForWhatMovesAGate() {
+        val wine = innisfreeScan().wine.copy(appellation = "Napa Valley")
+        val next = ScanNextStep.line(wine, rules)
+        assertFalse(next, next.contains("barcode"))
+        assertFalse(next, next.contains("volume"))
+        assertFalse("the model's own tip must not be repeated", next.contains("back label"))
+        assertTrue(next, next.contains("price"))
+        assertTrue(next, next.contains("dish"))
+    }
+
+    // 14. When no missing fact could move a gate, the box says so instead of asking for a photo.
+    @Test
+    fun aSettledBottleIsNotSentToTakeAPhoto() {
+        val settled = Wine(
+            producer = "Innisfree",
+            name = "Single Vineyard Cabernet",
+            vintage = 2023,
+            type = WineType.RED,
+            region = "California",
+            appellation = "Napa Valley",
+            alcohol = 13.9,
+            price = 22.0,
+            expertNotes = "bright, peppery"
+        )
+        val next = ScanNextStep.line(settled, rules)
+        assertFalse(next, next.contains("photo"))
+        assertTrue(next, next.contains("Nothing further"))
+    }
+
+    // 15. The label text prints once, in its line-per-line form, even when a second read joined it.
+    @Test
+    fun theLabelTextPrintsOnceWhenTheSecondReadJoinsIt() {
+        val first = innisfreeScan()
+        val joined = first.copy(
+            labelText = "INNISFREE Cabernet Sauvignon NAPA VALLEY 2023 ALC. 14.5% BY VOL"
+        )
+        val lines = ScanParsing.labelLines(first.withFinePrint(joined).labelText)
+        assertEquals(
+            listOf("INNISFREE", "Cabernet Sauvignon", "NAPA VALLEY", "2023", "ALC. 14.5% BY VOL"),
+            lines
+        )
+        val rendered = lines.joinToString("\n")
+        assertFalse(rendered, rendered.contains("INNISFREE Cabernet Sauvignon NAPA VALLEY"))
+    }
+
+    // 16. Model prose may not carry a gate's number, nor a judgment on it.
+    @Test
+    fun theModelProseCannotRecharacterizeTheGateNumber() {
+        val scan = innisfreeScan()
+        val prose = scan.wine.expertNotes + " " + scan.fitReason
+        assertFalse(prose, prose.contains("14.5%"))
+        assertFalse(prose, prose.contains("slightly above"))
+        assertFalse(scan.fitReason, scan.fitReason.contains("14.0%"))
+        assertTrue(scan.wine.expertNotes, scan.wine.expertNotes.contains("classic"))
+        val alcohol = rules.verdicts(scan.wine.copy(appellation = "Napa Valley"), dish = null)
+            .first { it.gate == GateId.G1_ALCOHOL.title }
+        assertTrue(alcohol.detail, alcohol.detail.contains("14.5%"))
+    }
+
+    // 17. All four gates speak, in authored order, including a G4 that is not a pass.
+    @Test
+    fun everyGateSpeaksInAuthoredOrderIncludingG4() {
+        val dryRules = PalateRules(maxAlcohol = 14.0, maxSugar = 4.0)
+        val wine = innisfree().copy(appellation = "Napa Valley", price = 25.0)
+        val advice = BuyAdvice.forBottle(
+            wine = wine, rules = dryRules, profile = PalateProfile(answers = emptyMap()),
+            cellar = emptyList(), occasion = BuyAdvice.Occasion.SHOP, dish = null
+        )
+        val reasons = advice.reasons
+        assertEquals(reasons.joinToString("\n"), 4, reasons.size)
+        assertTrue(reasons[0], reasons[0].contains("at your ceiling"))
+        assertTrue(reasons[1], reasons[1].contains("Napa Valley"))
+        assertTrue(reasons[2], reasons[2].contains("Residual sugar"))
+        assertTrue(reasons[3], reasons[3].contains("Style: no herbal, peppery or savoury"))
+        assertFalse("G4 is unknown here, not a pass", reasons[3].contains("kind of word wanted"))
+    }
+
+    // 18. A G4 pass names the authored token that matched, so the pass is checkable.
+    @Test
+    fun aG4PassNamesTheAuthoredTokenThatMatched() {
+        val wine = innisfree().copy(appellation = "Napa Valley", expertNotes = "Bright and peppery")
+        val style = rules.verdicts(wine, dish = null).first { it.gate == GateId.G4_STYLE.title }
+        assertEquals(GateVerdict.PASS, style.verdict)
+        assertTrue(style.detail, GateRegistry.STYLE_PASS.any { style.detail.contains("\"$it\"") })
     }
 }

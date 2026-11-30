@@ -174,16 +174,22 @@ object BuyAdvice {
             // Nothing known and nothing broken: say so, rather than dress it up as a match.
             else -> Verdict.LOOK
         }
+        // Every gate that is not a plain pass is a line on the card, in authored order: a gate cut
+        // off the end of the list reads exactly like a gate that passed. A conditional is listed
+        // too — it is a pass that has to say the number it needed.
+        val gateLines = gates.filter { it.verdict != GateVerdict.PASS }.map { it.detail }.toSet()
         // "Leave it" with three reasons to buy underneath would argue with itself.
         val ordered = when (verdict) {
             // Authored gate order, not shortest-first: every non-pass gate reaches the card.
-            Verdict.LEAVE -> hard
+            Verdict.LEAVE -> hard + gateUnknowns
             // What argues for the bottle first, then what argues against this evening, then the
             // limits it passes, then the gates that could not be checked.
             Verdict.BUY -> argues + against + clears + gateUnknowns
             Verdict.LOOK -> against + clears + gateUnknowns
         }
-        val reasons = ordered.distinct().take(3)
+        // The three-line cap is for prose; a gate line past it is still printed, in place.
+        val reasons = ordered.distinct()
+            .filterIndexed { index, line -> index < 3 || line in gateLines }
         if (reasons.isEmpty() && gaps.isEmpty()) {
             unknowns += "nothing in the record speaks either way"
         }

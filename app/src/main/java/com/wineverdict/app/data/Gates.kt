@@ -444,7 +444,8 @@ object GateRegistry {
             return GateResult(spec.title, GateVerdict.PASS, "\"$word\" is the kind of word wanted", spec.configured)
         }
         return GateResult(
-            spec.title, GateVerdict.UNKNOWN, "Nothing in the description says how it is styled", spec.configured
+            spec.title, GateVerdict.UNKNOWN,
+            "Style: no herbal, peppery or savoury signal on the label", spec.configured
         )
     }
 

@@ -77,7 +77,10 @@ fun ScannedLabel.withFinePrint(fine: ScannedLabel): ScannedLabel {
         wine = after,
         labelText = listOf(labelText, fine.labelText)
             .map { it.trim() }.filter { it.isNotBlank() }
-            .joinToString("\n").take(1_500),
+            .distinctBy { ScanParsing.squeeze(it) }
+            .joinToString("\n")
+            .let { ScanParsing.labelLines(it).joinToString("\n") }
+            .take(1_500),
         uncertainFields = (uncertainFields - filled.toSet()).distinct(),
         nextTip = if (fine.uncertainFields.isEmpty()) "" else fine.nextTip.ifBlank { nextTip },
         confidence = when {
@@ -744,10 +747,10 @@ object ScanParsing {
             drinkFrom = null,
             drinkTo = null,
             drinkSource = null,
-            expertNotes = field("expert_notes"),
+            expertNotes = proseWithoutGateNumbers(field("expert_notes")),
             flavorTags = root.stringList("flavor_tags").filterNot { placeholder(it) },
             fitScore = root.intOrNull("personal_fit")?.takeIf { it in 1..5 },
-            fitReason = field("fit_reason"),
+            fitReason = proseWithoutGateNumbers(field("fit_reason")),
             source = "label-scan"
         )
         val uncertain = root.stringList("uncertain_fields")
@@ -779,7 +782,7 @@ object ScanParsing {
         return ScannedLabel(
             wine = wine,
             fitScore = wine.fitScore,
-            fitReason = root.str("fit_reason"),
+            fitReason = proseWithoutGateNumbers(root.str("fit_reason")),
             flavorTags = root.stringList("flavor_tags"),
             priceEstimate = price,
             confidence = confidence,
@@ -813,6 +816,54 @@ object ScanParsing {
         "Champagne",
         "Barolo",
         "Sancerre"
+    )
+
+    /**
+     * The label text as the card prints it: one line per line, once.
+     *
+     * The small-print pass often re-transcribes the whole label as a single run, so merging the two
+     * reads printed the same words twice — the lines, then the joined string under them. The
+     * multi-line form is the one that matches the bottle, so a line whose content is only the other
+     * lines joined together is dropped rather than printed a second time.
+     */
+    fun labelLines(labelText: String): List<String> {
+        val lines = labelText.lines().map { it.trim() }.filter { it.isNotBlank() }
+        if (lines.size < 2) return lines
+        val squeezed = lines.map(::squeeze)
+        return lines.filterIndexed { index, _ ->
+            val rest = squeezed.filterIndexed { other, _ -> other != index }.joinToString("")
+            squeezed[index] != rest || rest.isEmpty()
+        }
+    }
+
+    /** Whitespace and separator marks removed, case folded: "as printed" against "as joined". */
+    fun squeeze(text: String): String =
+        text.lowercase().filterNot { it.isWhitespace() || it == '/' || it == '|' }
+
+    /**
+     * The model's prose with every clause that argues about a number a gate already owns removed.
+     *
+     * "at 14.5% it sits slightly above your preferred alcohol threshold" put a second description
+     * of the ABV directly above the gate's own line, and "slightly above" was the wrong side of
+     * "at your ceiling". The gate line owns the number, so a clause carrying a percentage, a price
+     * or a sugar figure — or a comparative judgment of one — is stripped, never reworded.
+     */
+    fun proseWithoutGateNumbers(text: String): String {
+        if (text.isBlank()) return ""
+        val ending = text.trimEnd().lastOrNull()?.takeIf { it == '.' || it == '!' || it == '?' }
+        val kept = text.split(CLAUSE_BREAK)
+            .map { it.trim().trimEnd(',', ';', '.', '!', '?') }
+            .filter { it.isNotBlank() }
+            .filterNot { GATE_NUMBER.containsMatchIn(it) || GATE_COMPARATIVE.containsMatchIn(it) }
+        if (kept.isEmpty()) return ""
+        return kept.joinToString(", ") + (ending?.toString() ?: "")
+    }
+
+    private val CLAUSE_BREAK = Regex("(?<=[.!?])\\s+|,\\s+|\\s+[—–]\\s+")
+    private val GATE_NUMBER = Regex("\\d+(?:[.,]\\d+)?\\s*(?:%|g/L|g/l)|\\$\\s*\\d")
+    private val GATE_COMPARATIVE = Regex(
+        "\\b(?:slightly|just|a touch|a bit|a little)\\s+(?:above|over|below|under)\\b",
+        RegexOption.IGNORE_CASE
     )
 
     fun appellationFromLabel(labelText: String): String {

@@ -3,6 +3,16 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.69: the scan card asks only for what a gate reads
+
+**The "To be sure" box no longer promises a photo for nothing.** Its next step was the model's own tip — "a photo of the back label would reveal the volume and barcode" — and neither volume nor barcode is an input to any of the four gates (net contents is a front-label item besides). The line is now derived from the gates that did not pass: the price the place gate's over-$10 half reads, the dish that clears 14.0–14.5%, or the ABV when the label printed none. When no missing fact could move a gate, it says so and asks for nothing. Residual sugar is never suggested through the back label, because G3 reads "not on the label" either way.
+
+**The label text prints once.** A second, small-print read that transcribed the whole label as a single run was joined under the lines it repeated, so the card showed the same words twice. The joined duplicate is now dropped and the line-per-line form kept.
+
+**The model's prose cannot re-characterize a gate's number.** "at 14.5% it sits slightly above your preferred alcohol threshold" sat directly above "14.5% — at your ceiling", a second description of one number with an adverb the gate never wrote. A clause carrying a gate's own figure — ABV, price, sugar — or a comparative judgment on it is stripped from the notes and the fit reason; the gate line owns the number.
+
+**G4 speaks.** The three-line cap on reason lines was cutting the fourth gate off the card, which read exactly like a pass. Every non-plain-pass gate now reaches the card in authored order, G1–G4, and an unchecked G4 says `Style: no herbal, peppery or savoury signal on the label` instead of staying silent.
+
 ### 1.2.68: the scan card stops spending a meal category, printing model years, and coarsening the place
 
 **A shelf scan is not a pairing.** The scan verdict passed the standing food-context answer into the alcohol gate as its dish, so any user who had answered that question got the 14.0–14.5 conditional tier on every bottle they scanned — the 14.0% ceiling had effectively been 14.5% since the question was first answered. The scan and list paths now pass no dish at all; a conditional names its evidence (the dish label, or the cool site), and a bottle between the typed ceiling and 14.5% with neither says what would clear it (`at your ceiling; needs a dish or a cool site`). The generic `allowed for the food` can no longer be emitted with a null dish — the guard lives in the gate, not the renderer.

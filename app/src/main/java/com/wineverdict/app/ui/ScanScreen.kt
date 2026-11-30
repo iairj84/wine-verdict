@@ -89,6 +89,7 @@ import com.wineverdict.app.data.toCatalogRow
 import com.wineverdict.app.data.PendingScan
 import com.wineverdict.app.data.ScanQueue
 import com.wineverdict.app.data.ScanDebug
+import com.wineverdict.app.data.ScanNextStep
 import com.wineverdict.app.data.ScanTrace
 import com.wineverdict.app.data.TraceBuilder
 import com.wineverdict.app.model.ChatMessage
@@ -1730,8 +1731,10 @@ private fun LabelResult(
             }
             if (result.labelText.isNotBlank()) {
                 Text("Text on the label", style = MaterialTheme.typography.labelMedium)
+                // Once, line per line: a second read's joined transcription of the same label is
+                // dropped rather than printed under the lines it repeats.
                 Text(
-                    result.labelText.take(600),
+                    ScanParsing.labelLines(result.labelText).joinToString("\n").take(600),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1743,37 +1746,22 @@ private fun LabelResult(
                     color = MaterialTheme.colorScheme.outline
                 )
             }
-            if (result.uncertainFields.isNotEmpty() || result.nextTip.isNotBlank()) {
-                SectionCard("To be sure") {
-                    if (result.uncertainFields.isNotEmpty()) {
-                        Text(
-                            "Double-check: " + result.uncertainFields.joinToString(", ") + ".",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (result.nextTip.isNotBlank()) {
-                        Text(
-                            "Next: " + result.nextTip,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (result.wine.alcohol == null) {
-                        Text(
-                            "Next: photograph the back label — that is usually where the ABV is.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else if (result.wine.alcohol == null && result.wineFound) {
-                SectionCard("To be sure") {
+            // The box asks only for what a gate turns on. The model's own tip — "a photo of the
+            // back label would reveal the volume and barcode" — named two fields no gate reads, so
+            // it is not repeated here; [ScanNextStep] derives the line from the gates instead.
+            SectionCard("To be sure") {
+                if (result.uncertainFields.isNotEmpty()) {
                     Text(
-                        "ABV was not legible, so the alcohol rule cannot be checked. Photograph the back label — that is usually where it is.",
+                        "Double-check: " + result.uncertainFields.joinToString(", ") + ".",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Text(
+                    ScanNextStep.line(result.wine, AppGraph.palate.rules),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Button(
                 onClick = onReview,
