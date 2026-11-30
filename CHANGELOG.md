@@ -3,14 +3,15 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
-### 1.2.67: the scan card stops spending a meal category, printing model years, and coarsening the place
+### 1.2.68: the scan card stops spending a meal category, printing model years, and coarsening the place
 
 **A shelf scan is not a pairing.** The scan verdict passed the standing food-context answer into the alcohol gate as its dish, so any user who had answered that question got the 14.0–14.5 conditional tier on every bottle they scanned — the 14.0% ceiling had effectively been 14.5% since the question was first answered. The scan and list paths now pass no dish at all; a conditional names its evidence (the dish label, or the cool site), and a bottle between the typed ceiling and 14.5% with neither says what would clear it (`at your ceiling; needs a dish or a cool site`). The generic `allowed for the food` can no longer be emitted with a null dish — the guard lives in the gate, not the renderer.
 
 **A drinking window is a sourced fact or it is nothing.** `drinkFrom`/`drinkTo` were model output stored as fact, then computed into a `Drinking window` row and a `drinkable now` line. The model fields are now discarded on the scan path; the card renders a window only beside a `drinkSource`, and rows written earlier without one simply disappear from cards. Web-lookup windows are stamped with their source when saved.
 
 **The place line shows the most specific place it has.** The subtitle read `region` and never `appellation`, so a card could print `NAPA VALLEY` off the label and `Red · California` underneath it. It now reads `appellation ?: region ?: country`, blank appellations are backfilled from the transcribed label against a short known-place list, and every non-pass gate reaches the card as a reason line in authored order. The place fail needs every half — broad appellation, invented brand, no vineyard, over $10 — so a real second label with no vineyard reads unknown (`Napa Valley — broad appellation, no vineyard named`) instead of failed.
-Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
+
+**The scan wait stops naming a tier it cannot know.** The pacing messages said "free-tier limit" and "free-tier token budget" as static text, so a paid key hitting the per-minute spacing read that it was on the free tier. They now say "per-minute limit" and "per-minute budget"; the spacing itself is unchanged.
 
 ### 1.2.66: one face for the label, one for the ledger
 
