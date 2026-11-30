@@ -723,6 +723,9 @@ object ScanParsing {
             ?.takeIf { bottle -> price == null || bottle < price }
         fun field(key: String): String =
             root.str(key).takeUnless { placeholder(it) }.orEmpty()
+        // A drinking window is never model output stored as fact: drink_from/drink_to from
+        // the model are discarded, and a window only ever reaches the card with a source.
+        val labelText = root.str("label_text").ifBlank { root.str("key_lines") }
         val wine = Wine(
             producer = field("producer"),
             name = field("name"),
@@ -730,14 +733,17 @@ object ScanParsing {
             type = WineType.from(field("type")),
             country = field("country"),
             region = field("region"),
-            appellation = field("appellation"),
+            appellation = field("appellation").ifBlank {
+                appellationFromLabel(labelText)
+            },
             grapes = root.stringList("grapes").filterNot { placeholder(it) },
             alcohol = alcohol,
             barcode = root.str("barcode"),
             price = price,
             currency = root.str("currency").ifBlank { currencyFallback },
-            drinkFrom = root.intOrNull("drink_from")?.takeIf { it in 1900..nowYear + 30 },
-            drinkTo = root.intOrNull("drink_to")?.takeIf { it in 1900..nowYear + 30 },
+            drinkFrom = null,
+            drinkTo = null,
+            drinkSource = null,
             expertNotes = field("expert_notes"),
             flavorTags = root.stringList("flavor_tags").filterNot { placeholder(it) },
             fitScore = root.intOrNull("personal_fit")?.takeIf { it in 1..5 },
@@ -778,7 +784,7 @@ object ScanParsing {
             priceEstimate = price,
             confidence = confidence,
             readNotes = readNotes,
-            labelText = root.str("label_text").ifBlank { root.str("key_lines") },
+            labelText = labelText,
             wineFound = root.boolOrNull("wine_found") ?: true,
             valueVerdict = root.str("value_verdict").ifBlank { "unknown" },
             uncertainFields = flagged,
@@ -786,5 +792,31 @@ object ScanParsing {
             glassPrice = glass,
             listRank = root.intOrNull("list_rank")?.takeIf { it in 1..24 }
         )
+    }
+
+    /**
+     * What the OCR itself names when the appellation field came back blank. A short list of
+     * well-known appellations, not a database: an unlisted place still fills nothing and the
+     * gate still reads it as unknown. Matching is case-insensitive on the transcribed label.
+     */
+    private val KNOWN_APPELLATIONS = listOf(
+        "Napa Valley",
+        "Walla Walla Valley",
+        "Willamette Valley",
+        "Howell Mountain",
+        "Priorat",
+        "Rias Baixas",
+        "Penedes",
+        "Rioja",
+        "Bordeaux",
+        "Burgundy",
+        "Champagne",
+        "Barolo",
+        "Sancerre"
+    )
+
+    fun appellationFromLabel(labelText: String): String {
+        val haystack = labelText.lowercase()
+        return KNOWN_APPELLATIONS.firstOrNull { it.lowercase() in haystack }.orEmpty()
     }
 }

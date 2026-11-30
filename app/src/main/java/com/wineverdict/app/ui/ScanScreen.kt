@@ -73,8 +73,6 @@ import com.wineverdict.app.data.InsightStore
 import com.wineverdict.app.data.priorFor
 import com.wineverdict.app.data.ListIdentity
 import com.wineverdict.app.data.ListPicks
-import com.wineverdict.app.data.PairingTable
-import com.wineverdict.app.data.QuickStart
 import com.wineverdict.app.data.Reminders
 import com.wineverdict.app.data.Scored
 import com.wineverdict.app.data.Service
@@ -1716,7 +1714,7 @@ private fun LabelResult(
             }
             // The same verdict a shelf card gets: a bottle in your hand is the usual shop moment.
             VerdictBlock(result.wine, restaurant = false, why = result.fitReason)
-            if (result.wine.drinkWindowLabel != "unknown") {
+            if (result.wine.hasSourcedWindow && result.wine.drinkWindowLabel != "unknown") {
                 LabeledValue("Drinking window", result.wine.drinkWindowLabel)
             }
             val price = result.priceEstimate ?: result.wine.price
@@ -2062,9 +2060,9 @@ private fun VerdictBlock(
             profile = profile,
             cellar = cellar,
             occasion = if (restaurant) BuyAdvice.Occasion.RESTAURANT else BuyAdvice.Occasion.SHOP,
-            // What most wine goes with is the only standing dish the app has; without it the
-            // 14.0–14.5 allowance would live only in tests.
-            dish = PairingTable.dishFor(profile.choice(QuickStart.Q_CONTEXT))
+            // A shelf scan has not been paired with anything: the standing food-context
+            // answer is a meal category, not a dish, and must never clear the alcohol gate.
+            dish = null
         )
     }
     val leaving = advice.verdict == BuyAdvice.Verdict.LEAVE
@@ -2212,7 +2210,7 @@ private fun BottleVerdictCard(
                     )
                 }
                 result.wine.alcohol?.let { Pill(abvLabel(it)) }
-                if (result.wine.drinkWindowLabel != "unknown") Pill(result.wine.drinkWindowLabel)
+                if (result.wine.hasSourcedWindow && result.wine.drinkWindowLabel != "unknown") Pill(result.wine.drinkWindowLabel)
             }
             // What the wine actually is, in the judgement's own words: on a list of names nobody
             // recognises, this is the line that answers "what am I looking at".

@@ -106,10 +106,15 @@ class GateRegistryTest {
     }
 
     @Test
-    fun fourteenTwoWithNeitherIsAFail() {
+    fun fourteenTwoWithNeitherNamesWhatWouldClearIt() {
+        // 2026-11-30 (D1): no dish on the record names nothing. The gate no longer fails
+        // a bottle for food it was never paired with, and never prints "allowed for the
+        // food" with a null dish — it says what would clear the number instead.
         val v = alcohol(GateRow(abv = 14.2))
-        assertEquals(GateVerdict.FAIL, v.verdict)
-        assertTrue(v.detail, v.detail.contains("no cool site and no food"))
+        assertEquals(GateVerdict.CONDITIONAL, v.verdict)
+        assertTrue(v.detail, v.detail.contains("needs a dish or a cool site"))
+        assertFalse(v.detail, v.detail.contains("the food"))
+        assertFalse(v.detail, v.detail.contains("allowed for"))
     }
 
     @Test

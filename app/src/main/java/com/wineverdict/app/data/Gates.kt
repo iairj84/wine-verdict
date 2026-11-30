@@ -109,6 +109,7 @@ data class GateRow(
     val abv: Double? = null,
     val appellation: String? = null,
     val vineyard: String? = null,
+    val producer: String? = null,
     val priceUsd: Double? = null,
     val hasCoolSite: Boolean = false,
     val sugarGL: Double? = null,
@@ -133,6 +134,7 @@ data class GateRow(
                 abv = wine.alcohol,
                 appellation = wine.appellation.trim().ifBlank { null },
                 vineyard = VINEYARD.firstOrNull { it in name }?.let { wine.name.trim() },
+                producer = wine.producer.trim().ifBlank { null },
                 priceUsd = wine.price,
                 hasCoolSite = COOL_SITE.any { it in haystack },
                 sugarGL = sugarOf(wine.type, text.lowercase()),
@@ -163,6 +165,8 @@ data class GateRow(
  * [fromQuestion] reads the first.
  */
 data class Dish(val name: String, val spicy: Boolean = false) {
+    /** The words a conditional prints as its evidence. Never the generic "the food". */
+    val label: String get() = name
     companion object {
         /** Words that mean heat is on the plate: the spice allowance turns on these. */
         private val HEAT = listOf(
@@ -345,17 +349,25 @@ object GateRegistry {
                 "$printed% is over the 14.5 ceiling, above your ${fmt(ceiling)}%",
                 spec.configured
             )
-            row.hasCoolSite || dish != null -> GateResult(
+            row.hasCoolSite -> GateResult(
                 spec.title,
                 GateVerdict.CONDITIONAL,
-                "$printed% — above your ${fmt(ceiling)}%, allowed for " +
-                    if (row.hasCoolSite) "the cool site" else "the food",
+                "$printed% — above your ${fmt(ceiling)}%, cool site",
                 spec.configured
             )
+            dish != null -> GateResult(
+                spec.title,
+                GateVerdict.CONDITIONAL,
+                "$printed% — above your ${fmt(ceiling)}%, with ${dish.label}",
+                spec.configured
+            )
+            // No dish on the record names nothing: the generic "allowed for the food" is
+            // forbidden here, so a bottle with no evidence says what would clear it instead.
+            // A conditional that prints its missing basis, never a silent pass.
             else -> GateResult(
                 spec.title,
-                GateVerdict.FAIL,
-                "$printed% with no cool site and no food",
+                GateVerdict.CONDITIONAL,
+                "$printed% — at your ceiling; needs a dish or a cool site",
                 spec.configured
             )
         }
@@ -365,24 +377,30 @@ object GateRegistry {
         if (!row.vineyard.isNullOrBlank()) {
             return GateResult(spec.title, GateVerdict.PASS, "${row.vineyard} is a named vineyard", spec.configured)
         }
-        val appellation = row.appellation?.trim()?.lowercase()
+        val raw = row.appellation?.trim()?.takeIf { it.isNotBlank() }
             ?: return GateResult(
                 spec.title, GateVerdict.UNKNOWN, "No place on the record — check the label", spec.configured
             )
+        val appellation = raw.lowercase()
         if (appellation in SPECIFIC_PLACE) {
             return GateResult(spec.title, GateVerdict.PASS, "$appellation is specific", spec.configured)
         }
+        // The authored fail needs every half: a big appellation, an invented brand, no
+        // vineyard, above $10. A real brand on the record — even a second label — withholds
+        // the invented-brand half, so the bottle reads unknown instead of failed.
+        val invented = row.producer.isNullOrBlank()
         val price = row.priceUsd
-        return if (price != null && price > 10.0) {
+        return if (price != null && price > 10.0 && invented) {
             GateResult(
                 spec.title,
                 GateVerdict.FAIL,
-                "${row.appellation} is a broad appellation with no vineyard named, and it is over \$10",
+                "$raw is a broad appellation, invented brand, no vineyard named, and it is over \$10",
                 spec.configured
             )
         } else {
             GateResult(
-                spec.title, GateVerdict.UNKNOWN, "$appellation is not a place I can check", spec.configured
+                spec.title, GateVerdict.UNKNOWN, "$raw — broad appellation, no vineyard named",
+                spec.configured
             )
         }
     }

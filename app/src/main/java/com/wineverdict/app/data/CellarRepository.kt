@@ -719,6 +719,7 @@ internal fun Wine.cleanPlaceholders(): Wine {
 internal fun Wine.withDetails(result: SourcedNotes, alcohol: Double?, now: Long): Wine {
     val note = result.notes.trim()
     val hasWindow = drinkFrom != null || drinkTo != null
+    val windowSource = result.sources.joinToString(" ").trim().ifBlank { "web lookup" }
     return copy(
         alcohol = this.alcohol ?: alcohol,
         expertNotes = note.ifBlank { expertNotes },
@@ -730,6 +731,9 @@ internal fun Wine.withDetails(result: SourcedNotes, alcohol: Double?, now: Long)
         grapes = if (grapes.isEmpty()) result.grapes else grapes,
         drinkFrom = if (hasWindow) drinkFrom else result.drinkFrom,
         drinkTo = if (hasWindow) drinkTo else result.drinkTo,
+        drinkSource = if (hasWindow) drinkSource
+            else if (result.drinkFrom != null || result.drinkTo != null) windowSource else drinkSource,
+        drinkCheckedAt = if (hasWindow) drinkCheckedAt else now,
         notesCheckedAt = now,
         alcoholCheckedAt = now,
         windowCheckedAt = now,

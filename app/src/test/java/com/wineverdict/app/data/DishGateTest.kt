@@ -63,8 +63,13 @@ class DishGateTest {
         assertTrue(withFood, withFood.contains("G1 Alcohol conditional"))
         assertTrue(withFood, withFood.contains("14.2"))
 
+        // 2026-11-30 (D1): with no dish the gate no longer fails the bottle for food it
+        // was never paired with — both are conditional, and the difference is the basis:
+        // the named dish versus what would clear the number.
         val alone = rules.digestNote(wine(14.2))
-        assertTrue(alone, alone.contains("G1 Alcohol fails"))
+        assertTrue(alone, alone.contains("G1 Alcohol conditional"))
+        assertTrue(alone, alone.contains("needs a dish or a cool site"))
+        assertTrue(withFood, withFood.contains("tikka"))
     }
 
     @Test
@@ -79,6 +84,8 @@ class DishGateTest {
         )
         assertNotEquals(BuyAdvice.Verdict.LEAVE, withFood.verdict)
 
+        // 2026-11-30 (D1): a 14.2% bottle with no dish is conditional, not a walk-away —
+        // it names what would clear it. Only over the 14.5 ceiling does the advice leave.
         val alone = BuyAdvice.forBottle(
             wine = wine(14.2),
             rules = rules,
@@ -86,7 +93,16 @@ class DishGateTest {
             cellar = emptyList(),
             occasion = BuyAdvice.Occasion.RESTAURANT
         )
-        assertEquals("no dish, no allowance", BuyAdvice.Verdict.LEAVE, alone.verdict)
+        assertEquals(BuyAdvice.Verdict.LOOK, alone.verdict)
+        assertTrue(alone.reasons.joinToString(), alone.reasons.any { it.contains("needs a dish") })
+        val over = BuyAdvice.forBottle(
+            wine = wine(14.9),
+            rules = rules,
+            profile = profile(),
+            cellar = emptyList(),
+            occasion = BuyAdvice.Occasion.RESTAURANT
+        )
+        assertEquals("over the 14.5 ceiling, no allowance", BuyAdvice.Verdict.LEAVE, over.verdict)
     }
 
     @Test
@@ -155,10 +171,15 @@ class DishGateTest {
         assertTrue(system, system.contains("G1 Alcohol conditional"))
         assertTrue(system, system.contains("The dish in this question: chicken tikka, spicy"))
 
-        // A bottle already in the cellar is read as a glass, not as a purchase: over the ceiling
-        // with no dish is still "drink it, don't buy another", not "do not open this".
+        // A bottle already in the cellar is read as a glass, not as a purchase. A 14.2%
+        // bottle with no dish is conditional in both scopes now (2026-11-30 D1) — it names
+        // what would clear it — while a bottle over the 14.5 ceiling is still "drink it,
+        // don't buy another", not "do not open this".
         val noDish = Prompts.chat("taste", cellar, "USD", rules)
         assertTrue(noDish, noDish.contains("G1 Alcohol conditional"))
-        assertTrue(noDish, noDish.contains("already own this bottle"))
+        assertTrue(noDish, noDish.contains("needs a dish or a cool site"))
+        val overCellar = CellarData(wines = listOf(wine(14.9)))
+        val overNoDish = Prompts.chat("taste", overCellar, "USD", rules)
+        assertTrue(overNoDish, overNoDish.contains("already own this bottle"))
     }
 }

@@ -495,9 +495,12 @@ Three things are deliberate:
   rendered from the same list the engine evaluates, so a gate cannot be missing from the table while
   still being checked (that is how two of them were lost once). G1 is the one **hard** gate and
   exists only when a ceiling is typed: at or under it passes; between it and 14.5% passes only with
-  a cool site or food, and the answer has to print the number; over 14.5% fails; no ABV on the
-  record is *unknown*, never a pass. G2 rejects a broad appellation with no vineyard named above
-  $10 and leaves an unlisted place unknown; G3 is the dry line, with a spice allowance that makes
+  a cool site or a named dish, and the answer has to print the number — a shelf scan names no
+  dish, so between the ceiling and 14.5% with neither it says what would clear it; over 14.5%
+  fails; no ABV on the record is *unknown*, never a pass. A drinking window prints only beside
+  a source, and the subtitle reads the most specific place on the record. G2 rejects a broad
+  appellation with an invented brand and no vineyard named above $10 and leaves an unlisted
+  place unknown; G3 is the dry line, with a spice allowance that makes
   an off-dry Riesling conditional rather than failed; G4 rejects jammy, plush, baked, sweet oak,
   fruit bomb and "easy drinking" prose while keeping restrained vanilla and toast. "Avoid strong"
   and "avoid heavy oak" are still *preferences*: a chip is not a measurement, and the 13.5% figure

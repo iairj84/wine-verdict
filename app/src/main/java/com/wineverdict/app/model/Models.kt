@@ -60,6 +60,10 @@ data class Wine(
     val currency: String = "USD",
     val drinkFrom: Int? = null,
     val drinkTo: Int? = null,
+    /** The page that printed the drinking window, space-separated. Null when no sourced window. */
+    val drinkSource: String? = null,
+    /** When a sourced window was last written; null = never. Mirrors notesCheckedAt. */
+    val drinkCheckedAt: Long? = null,
     val expertNotes: String = "",
     val flavorTags: List<String> = emptyList(),
     /** The pages a reference note was read from, space-separated. Empty when nobody checked it. */
@@ -128,10 +132,19 @@ data class Wine(
         }
 
     val subtitle: String
-        get() = listOf(type.label, region.ifBlank { country }, grapes.joinToString(", "))
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
+        get() {
+            val place = appellation.takeIf { it.isNotBlank() }
+                ?: region.takeIf { it.isNotBlank() }
+                ?: country.takeIf { it.isNotBlank() }.orEmpty()
+            return listOf(type.label, place, grapes.joinToString(", "))
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+        }
+
+    /** True only when a window is printed from a sourced field. Unsourced years are absent. */
+    val hasSourcedWindow: Boolean
+        get() = !drinkSource.isNullOrBlank() && (drinkFrom != null || drinkTo != null)
 
     val drinkWindowLabel: String
         get() = when {

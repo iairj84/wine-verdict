@@ -138,9 +138,8 @@ object ListPicks {
                 profile = profile,
                 cellar = cellar,
                 occasion = BuyAdvice.Occasion.RESTAURANT,
-                // The standing food answer, so a 14.2% bottle with dinner is conditional rather
-                // than dropped from a list where nothing prints why.
-                dish = PairingTable.dishFor(profile.choice(QuickStart.Q_CONTEXT))
+                // A list line names no dish either: the context answer is not evidence.
+                dish = null
             )
         }
         val out = advice.map { it.verdict == BuyAdvice.Verdict.LEAVE }

@@ -22,7 +22,8 @@ class BuyAdviceChipsTest {
         name: String = "Reserva",
         alcohol: Double? = null,
         drinkFrom: Int? = null,
-        drinkTo: Int? = null
+        drinkTo: Int? = null,
+        drinkSource: String? = null
     ) = Wine(
         producer = producer,
         name = name,
@@ -30,6 +31,7 @@ class BuyAdviceChipsTest {
         alcohol = alcohol,
         drinkFrom = drinkFrom,
         drinkTo = drinkTo,
+        drinkSource = drinkSource,
         currency = "USD"
     )
 
@@ -77,10 +79,24 @@ class BuyAdviceChipsTest {
 
     @Test
     fun aPastWindowIsAChip() {
-        val chips = BuyAdvice.chips(wine(drinkFrom = 2005, drinkTo = 2014), PalateRules(), emptyList())
+        // 2026-11-30 (D2): only a sourced window may print. An unsourced past window
+        // is absent, not a warning.
+        val chips = BuyAdvice.chips(
+            wine(drinkFrom = 2005, drinkTo = 2014, drinkSource = "https://example.com/window"),
+            PalateRules(),
+            emptyList()
+        )
         assertEquals(1, chips.size)
         assertTrue(chips[0].warning)
         assertTrue(chips[0].text.contains("2014"))
+    }
+
+    @Test
+    fun anUnsourcedWindowIsNeverAChip() {
+        assertTrue(
+            BuyAdvice.chips(wine(drinkFrom = 2005, drinkTo = 2014), PalateRules(), emptyList())
+                .isEmpty()
+        )
     }
 
     @Test

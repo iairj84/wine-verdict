@@ -73,7 +73,7 @@ object BuyAdvice {
         rules.checks(wine)
             .filter { it.verdict == GateVerdict.FAIL }
             .forEach { out += Chip(it.detail, true) }
-        if (wine.drinkStatus() == DrinkStatus.PAST) {
+        if (wine.hasSourcedWindow && wine.drinkStatus() == DrinkStatus.PAST) {
             out += Chip("past its ${wine.drinkTo} window", true)
         }
         // Unlike [forBottle], the id is not excluded: a scan card's wine often *is* the cellar
@@ -112,11 +112,14 @@ object BuyAdvice {
         // All four authored gates, in order, before anything is scored. A conditional is a pass
         // whose basis is printed, so it belongs with what the bottle clears.
         val gates = rules.verdicts(wine, dish)
+        val gateUnknowns = mutableListOf<String>()
         gates.forEach { check ->
             when (check.verdict) {
                 GateVerdict.FAIL -> hard += check.detail
                 GateVerdict.PASS, GateVerdict.CONDITIONAL -> clears += check.detail
-                GateVerdict.UNKNOWN -> Unit
+                // An unchecked gate is not a demerit, but it is not silent either: every
+                // non-pass gate reaches the card as a line, in authored order.
+                GateVerdict.UNKNOWN -> gateUnknowns += check.detail
             }
         }
 
@@ -125,11 +128,15 @@ object BuyAdvice {
             unknowns += "no ABV on the label, so the ${fmt(rules.maxAlcohol)}% ceiling cannot be checked"
         }
 
-        when (wine.drinkStatus()) {
-            DrinkStatus.PAST -> hard += "past its ${wine.drinkTo} window"
-            DrinkStatus.HOLD -> against += "better from ${wine.drinkFrom} — not for tonight"
-            DrinkStatus.READY, DrinkStatus.PEAK -> clears += "drinkable now"
-            DrinkStatus.NONE -> Unit
+        // A window with no source is absent, not unknown: neither the row nor the
+        // "drinkable now" line may print from unsourced years.
+        if (wine.hasSourcedWindow) {
+            when (wine.drinkStatus()) {
+                DrinkStatus.PAST -> hard += "past its ${wine.drinkTo} window"
+                DrinkStatus.HOLD -> against += "better from ${wine.drinkFrom} — not for tonight"
+                DrinkStatus.READY, DrinkStatus.PEAK -> clears += "drinkable now"
+                DrinkStatus.NONE -> Unit
+            }
         }
 
         val owned = cellar.count { it.id != wine.id && sameBottle(it, wine) }
@@ -169,11 +176,12 @@ object BuyAdvice {
         }
         // "Leave it" with three reasons to buy underneath would argue with itself.
         val ordered = when (verdict) {
-            Verdict.LEAVE -> hard.sortedBy { it.length }
+            // Authored gate order, not shortest-first: every non-pass gate reaches the card.
+            Verdict.LEAVE -> hard
             // What argues for the bottle first, then what argues against this evening, then the
-            // limits it passes.
-            Verdict.BUY -> argues + against + clears
-            Verdict.LOOK -> against + clears
+            // limits it passes, then the gates that could not be checked.
+            Verdict.BUY -> argues + against + clears + gateUnknowns
+            Verdict.LOOK -> against + clears + gateUnknowns
         }
         val reasons = ordered.distinct().take(3)
         if (reasons.isEmpty() && gaps.isEmpty()) {

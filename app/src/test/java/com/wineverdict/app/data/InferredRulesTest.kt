@@ -84,8 +84,10 @@ class InferredRulesTest {
 
     @Test
     fun aCeilingTheBottleBreaksStillWalksAway() {
+        // 2026-11-30 (D1): 14.5 sits at the absolute ceiling, so with no dish it is
+        // conditional, not a walk-away. Over 14.5 is out, and that still leaves.
         val rules = PalateRules(maxAlcohol = 13.5)
-        assertEquals(BuyAdvice.Verdict.LEAVE, advice(zin(14.5), rules).verdict)
+        assertEquals(BuyAdvice.Verdict.LEAVE, advice(zin(14.9), rules).verdict)
     }
 
     @Test
@@ -124,16 +126,19 @@ class InferredRulesTest {
 
     @Test
     fun aTypedCeilingIsTheOneRule() {
+        // 2026-11-30 (D1): between the typed ceiling and 14.5 with no dish is a
+        // conditional that names what would clear it, not a failure. Over 14.5 fails.
         val rules = PalateRules.from(profile().copy(alcoholCeiling = 13.0))
         assertEquals(13.0, rules.maxAlcohol!!, 0.001)
-        assertTrue(rules.fails(zin(14.0)))
+        assertTrue(rules.fails(zin(14.9)))
+        assertFalse("14.0 with no dish is conditional, not a failure", rules.fails(zin(14.0)))
         assertFalse(rules.fails(zin(12.5)))
     }
 
     @Test
     fun aTypedCeilingThatFailsALovedBottleIsNoticed() {
         val rules = PalateRules.from(profile().copy(alcoholCeiling = 13.0))
-        assertNotNull(rules.lovedConflict(listOf(zin(14.5))))
+        assertNotNull(rules.lovedConflict(listOf(zin(14.9))))
         assertNull(rules.lovedConflict(listOf(zin(12.0))))
     }
 
