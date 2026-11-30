@@ -1725,8 +1725,13 @@ private fun LabelResult(
                     formatMoney(price, result.wine.currency)
                 )
             }
-            if (result.wine.expertNotes.isNotBlank()) {
-                Text(result.wine.expertNotes, style = MaterialTheme.typography.bodyMedium)
+            // The record keeps the model's prose; the card strips the gate-number clauses, and an
+            // emptied note renders nothing rather than a blank paragraph under the verdict.
+            val scanNotes = remember(result.wine.expertNotes) {
+                ScanParsing.proseWithoutGateNumbers(result.wine.expertNotes)
+            }
+            if (scanNotes.isNotBlank()) {
+                Text(scanNotes, style = MaterialTheme.typography.bodyMedium)
                 AiDisclaimer()
             }
             if (result.labelText.isNotBlank()) {
@@ -2020,12 +2025,15 @@ private fun VerdictBlock(
     val rules = AppGraph.palate.rules
     val profile = AppGraph.palate.profile.value
     val cellar = AppGraph.cellar.data.value.wines
+    // The record keeps the model's own words; the card strips the clauses that argue about a
+    // number a gate already owns, and an emptied reason renders nothing at all.
+    val cleanWhy = remember(why) { ScanParsing.proseWithoutGateNumbers(why) }
     if (adviceShown) {
         // The advice already answered which bottles to buy. A second headline under every card is
         // the noise it replaced, so all that is left is what the app knows and the answer does not:
         // a limit broken, a window passed, a bottle already at home. Never an unknown.
-        if (why.isNotBlank()) {
-            Text(why, style = MaterialTheme.typography.bodyMedium)
+        if (cleanWhy.isNotBlank()) {
+            Text(cleanWhy, style = MaterialTheme.typography.bodyMedium)
         }
         val chips = remember(wine, rules, cellar) { BuyAdvice.chips(wine, rules, cellar) }
         chips.forEach { chip ->
@@ -2081,8 +2089,8 @@ private fun VerdictBlock(
     }
     // Why this one sits where it does, in the read's own words: a pill on its own ("Best pick")
     // tells the reader nothing about the bottle under it.
-    if (why.isNotBlank()) {
-        Text(why, style = MaterialTheme.typography.bodyMedium)
+    if (cleanWhy.isNotBlank()) {
+        Text(cleanWhy, style = MaterialTheme.typography.bodyMedium)
     }
     advice.reasons.forEach { line ->
         Text(
@@ -2201,10 +2209,14 @@ private fun BottleVerdictCard(
                 if (result.wine.hasSourcedWindow && result.wine.drinkWindowLabel != "unknown") Pill(result.wine.drinkWindowLabel)
             }
             // What the wine actually is, in the judgement's own words: on a list of names nobody
-            // recognises, this is the line that answers "what am I looking at".
-            if (result.wine.expertNotes.isNotBlank()) {
+            // recognises, this is the line that answers "what am I looking at". Stripped like the
+            // label card, and nothing when the stripper empties it.
+            val cardNotes = remember(result.wine.expertNotes) {
+                ScanParsing.proseWithoutGateNumbers(result.wine.expertNotes)
+            }
+            if (cardNotes.isNotBlank()) {
                 Text(
-                    result.wine.expertNotes,
+                    cardNotes,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

@@ -215,7 +215,9 @@ class ScanCardContractTest {
         "USD"
     )
 
-    // 13. The next step names a gate's input, never the volume or barcode no gate reads.
+    // 13. The next step names only what would move a gate from its current state: for Innisfree
+    // the dish, and nothing else. A price cannot move the place gate — its fail needs all four
+    // halves, so a real second label stays unknown at $18 and at $80.
     @Test
     fun theToBeSureBoxAsksOnlyForWhatMovesAGate() {
         val wine = innisfreeScan().wine.copy(appellation = "Napa Valley")
@@ -223,7 +225,7 @@ class ScanCardContractTest {
         assertFalse(next, next.contains("barcode"))
         assertFalse(next, next.contains("volume"))
         assertFalse("the model's own tip must not be repeated", next.contains("back label"))
-        assertTrue(next, next.contains("price"))
+        assertFalse("price has no payoff on this box", next.contains("price"))
         assertTrue(next, next.contains("dish"))
     }
 
@@ -262,15 +264,20 @@ class ScanCardContractTest {
         assertFalse(rendered, rendered.contains("INNISFREE Cabernet Sauvignon NAPA VALLEY"))
     }
 
-    // 16. Model prose may not carry a gate's number, nor a judgment on it.
+    // 16. The record keeps what the model said; the card strips the gate's number at render.
+    // An emptied reason renders nothing — no blank paragraph, no stray bullet.
     @Test
     fun theModelProseCannotRecharacterizeTheGateNumber() {
         val scan = innisfreeScan()
-        val prose = scan.wine.expertNotes + " " + scan.fitReason
-        assertFalse(prose, prose.contains("14.5%"))
-        assertFalse(prose, prose.contains("slightly above"))
-        assertFalse(scan.fitReason, scan.fitReason.contains("14.0%"))
-        assertTrue(scan.wine.expertNotes, scan.wine.expertNotes.contains("classic"))
+        assertTrue("the record keeps the model's words", scan.wine.expertNotes.contains("14.5%"))
+        assertTrue("the record keeps the model's words", scan.fitReason.contains("14.0%"))
+        val notes = ScanParsing.proseWithoutGateNumbers(scan.wine.expertNotes)
+        val reason = ScanParsing.proseWithoutGateNumbers(scan.fitReason)
+        assertFalse(notes, notes.contains("14.5%"))
+        assertFalse(notes + " " + reason, (notes + " " + reason).contains("slightly above"))
+        assertFalse(reason, reason.contains("14.0%"))
+        assertTrue(notes, notes.contains("classic"))
+        assertTrue("an emptied reason renders nothing", reason.isBlank())
         val alcohol = rules.verdicts(scan.wine.copy(appellation = "Napa Valley"), dish = null)
             .first { it.gate == GateId.G1_ALCOHOL.title }
         assertTrue(alcohol.detail, alcohol.detail.contains("14.5%"))

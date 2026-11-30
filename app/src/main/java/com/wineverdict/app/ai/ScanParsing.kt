@@ -747,10 +747,10 @@ object ScanParsing {
             drinkFrom = null,
             drinkTo = null,
             drinkSource = null,
-            expertNotes = proseWithoutGateNumbers(field("expert_notes")),
+            expertNotes = field("expert_notes"),
             flavorTags = root.stringList("flavor_tags").filterNot { placeholder(it) },
             fitScore = root.intOrNull("personal_fit")?.takeIf { it in 1..5 },
-            fitReason = proseWithoutGateNumbers(field("fit_reason")),
+            fitReason = field("fit_reason"),
             source = "label-scan"
         )
         val uncertain = root.stringList("uncertain_fields")
@@ -782,7 +782,7 @@ object ScanParsing {
         return ScannedLabel(
             wine = wine,
             fitScore = wine.fitScore,
-            fitReason = proseWithoutGateNumbers(root.str("fit_reason")),
+            fitReason = root.str("fit_reason"),
             flavorTags = root.stringList("flavor_tags"),
             priceEstimate = price,
             confidence = confidence,
@@ -841,12 +841,17 @@ object ScanParsing {
         text.lowercase().filterNot { it.isWhitespace() || it == '/' || it == '|' }
 
     /**
-     * The model's prose with every clause that argues about a number a gate already owns removed.
+     * The model's prose as the scan card renders it, with every clause that argues about a number
+     * a gate already owns removed.
      *
+     * Applied at render, never at parse: the record keeps what the model actually said, so a later
+     * read can tell a model that improved from a stripper that ate a clause it should not have.
      * "at 14.5% it sits slightly above your preferred alcohol threshold" put a second description
      * of the ABV directly above the gate's own line, and "slightly above" was the wrong side of
      * "at your ceiling". The gate line owns the number, so a clause carrying a percentage, a price
-     * or a sugar figure — or a comparative judgment of one — is stripped, never reworded.
+     * or a sugar figure — or a comparative judgment of one — is stripped, never reworded. An
+     * emptied reason renders nothing: callers check [isNotBlank] rather than printing a blank
+     * paragraph or a stray bullet.
      */
     fun proseWithoutGateNumbers(text: String): String {
         if (text.isBlank()) return ""
