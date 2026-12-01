@@ -67,11 +67,13 @@ import com.wineverdict.app.ai.PlaceScout
 import com.wineverdict.app.ai.Prompts
 import com.wineverdict.app.ai.Thinking
 import com.wineverdict.app.ai.chatBudget
+import com.wineverdict.app.data.AskSources
 import com.wineverdict.app.data.PairingTable
 import com.wineverdict.app.ai.chatHistory
 import com.wineverdict.app.model.BottleUpdate
 import com.wineverdict.app.model.ChatMessage
 import com.wineverdict.app.model.MoveRequest
+import com.wineverdict.app.model.Wine
 import com.wineverdict.app.data.describe
 import com.wineverdict.app.data.plan
 import com.wineverdict.app.util.ImageUtils
@@ -353,6 +355,7 @@ fun ChatScreen() {
                 items(messages, key = { it.id }) { message ->
                     MessageBubble(
                         message,
+                        wines = cellar.wines,
                         onApplyMove = applyMove,
                         onApplyUpdate = applyUpdate,
                         onDismiss = dismissMove
@@ -482,11 +485,18 @@ private fun emphasis(text: String): AnnotatedString = buildAnnotatedString {
 @Composable
 private fun MessageBubble(
     message: ChatMessage,
+    wines: List<Wine>,
     onApplyMove: suspend (ChatMessage) -> Unit,
     onApplyUpdate: suspend (ChatMessage) -> Unit,
     onDismiss: (ChatMessage) -> Unit
 ) {
     val isUser = message.role == "user"
+    // What the answer can be held to: the bottles it names, each with the note the record holds. Read
+    // from the cellar at render time rather than stored on the message, so a note looked up later
+    // appears under an answer already on screen.
+    val sources = remember(message.text, wines) {
+        if (isUser) emptyList() else AskSources.cited(message.text, wines)
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
@@ -534,12 +544,59 @@ private fun MessageBubble(
                         }
                     )
                 }
+                sources.forEach { cited -> SourceLine(cited) }
                 message.moveRequest?.let { request ->
                     MoveCard(message, request, onApplyMove, onDismiss)
                 }
                 message.update?.let { update ->
                     UpdateCard(message, update, onApplyUpdate, onDismiss)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The record's own line for a bottle the answer named.
+ *
+ * Drawn from the bottle rather than from the message, so it is the published note or nothing: an
+ * answer is free to describe a wine from the grape, and this is where the reader sees whether the
+ * words in it came from a page or from the model. A bottle nobody has looked up says so, because a
+ * silent block would read as agreement.
+ */
+@Composable
+private fun SourceLine(cited: AskSources.Cited) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = if (cited.note.isBlank()) {
+                    "No reference note yet \u00b7 ${cited.title}"
+                } else {
+                    "Reference note \u00b7 ${cited.title}"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = cited.note.ifBlank {
+                    "Nothing published on this bottle \u2014 the bottle page can look one up."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (cited.from.isNotBlank()) {
+                Text(
+                    text = cited.from,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
             }
         }
     }

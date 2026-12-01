@@ -171,6 +171,12 @@ Gemini or Groq — with your own key.
   your saved wine menus — the place, the day, the wines you picked there and the ones you refused — so
   “what did I order at that place” is answerable, and a wine you turned down at that table is never
   offered again.
+- **A pick's tasting words are the record's, or the app says there are none** — the cellar line a
+  question is answered from carries each bottle's whole sourced note, and an answer that names a
+  bottle prints that note and its pages underneath it. An answer that credits a bottle with
+  “smoked meats” while its note says pipe tobacco and wet stone now sits next to the note, so the
+  model's words are visible as the model's; a bottle nobody has looked up says so rather than
+  nothing.
 - **Ask looks places up instead of remembering them** — “Where should I go for dinner in Portland
   with good wine?” used to come back as three restaurants that had been closed for years, because
   the answer was the model's memory of a city it has never been to. Now the app does the looking.

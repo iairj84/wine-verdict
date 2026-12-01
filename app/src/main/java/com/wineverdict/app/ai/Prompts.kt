@@ -1051,7 +1051,12 @@ object Prompts {
                     append(" | flavours: ${wine.flavorTags.take(4).joinToString(", ")}")
                 }
                 if (wine.expertNotes.isNotBlank() && wine.notesSource.isNotBlank()) {
-                    append(" | sourced notes: ${wine.expertNotes.replace("\n", " ").take(140)}")
+                    // The whole note, not the first 140 characters. A window cut the second half of
+                    // a Walla Walla Syrah's note off, and the answer filled the gap from the grape:
+                    // "savory notes of green pepper and smoked meats" for a bottle whose note says
+                    // pipe tobacco, wet stone and boysenberry. A partial note is an invitation to
+                    // guess, and the digest limit is what bounds this, not a character count.
+                    append(" | sourced notes: ${wine.expertNotes.replace("\n", " ")}")
                 }
                 if (wine.myNotes.isNotBlank()) {
                     append(" | my note: ${wine.myNotes.replace("\n", " ").take(100)}")

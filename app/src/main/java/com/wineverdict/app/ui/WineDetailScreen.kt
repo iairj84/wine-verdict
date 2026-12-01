@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import com.wineverdict.app.data.AskSources
 import com.wineverdict.app.util.ImageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,14 +85,6 @@ private fun oneDecimal(value: Double): String =
     String.format(java.util.Locale.US, "%.1f", value)
 
 /** Domains only: a grounding URL is long, and the host is what tells you who wrote the note. */
-private fun sourceHosts(sources: String): String =
-    sources.split(' ', '\n')
-        .map { it.trim() }
-        .filter { it.isNotBlank() }
-        .map { url -> runCatching { java.net.URI(url).host }.getOrNull() ?: url }
-        .distinct()
-        .joinToString(" \u00b7 ")
-
 /**
  * The bottle's photograph, or the offer to add one.
  *
@@ -537,7 +530,7 @@ fun WineDetailScreen(wineId: String?, onBack: () -> Unit, onEdit: (String) -> Un
                     Text(wine.expertNotes, style = MaterialTheme.typography.bodyMedium)
                     if (wine.notesSource.isNotBlank()) {
                         Text(
-                            text = "From the web \u00b7 ${sourceHosts(wine.notesSource)}",
+                            text = "From the web \u00b7 ${AskSources.sourceHosts(wine.notesSource)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

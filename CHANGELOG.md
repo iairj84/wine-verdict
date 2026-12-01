@@ -3,6 +3,24 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.70: the Ask answer is held to the bottle's own note
+
+**"Green pepper and smoked meats" described a Syrah whose note says pipe tobacco, wet stone and
+boysenberry.** The chat digest trimmed every sourced note to 140 characters, so the model read half
+a sentence — cut at "…boysenber" — and finished it from the grape, which is what the prompt forbids:
+general knowledge of a variety may be spoken as general, never as a fact about the bottle. The line
+now carries the whole note. A partial note is an invitation to guess, and the digest limit was
+always the thing that had to bound the prompt, not a character count.
+
+**The answer prints the record's line under the pick.** A chat answer is prose, so the app matches it
+to the bottles it names — a title's words of four letters or more, all of them, any order, because
+the model reorders a name ("2022 Propisce Syrah Les Collines Vineyard" for "2022 Syrah Les Collines
+Vineyard · Propisce") — and under the answer prints each one's reference note and the pages it came
+from. A bottle nobody has looked up says so rather than going quiet, since a silent block would read
+as agreement with whatever the answer claimed. It is drawn from the cellar at render time, so a note
+looked up later appears under an answer already on screen, and the bottle page's host line is the
+same helper.
+
 ### 1.2.69: the scan card asks only for what a gate reads
 
 **The "To be sure" box no longer promises a photo for nothing.** Its next step was the model's own tip — "a photo of the back label would reveal the volume and barcode" — and neither volume nor barcode is an input to any of the four gates (net contents is a front-label item besides). The line now names only what would move a gate from its current state: the dish between the typed ceiling and 14.5%, the ABV when the label printed none, or the place when the record has none. A price is never named — the place fail needs all four halves, so a real second label stays unknown at $18 and at $80, and price only matters when the app is deciding whether to order something, which is the Cellar path, not this box. When no missing fact could move a gate, it says so and asks for nothing.
