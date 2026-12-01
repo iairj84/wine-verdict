@@ -127,7 +127,10 @@ Gemini or Groq — with your own key.
   because it names the bottling and prints the figure in the producer's own words; when no producer
   page answers, the general web is asked exactly as before — unless those pages were read and the
   model said plainly they describe a different wine, in which case its own sentence is kept and the
-  second search is skipped. A lookup that does not answer is not
+  second search is skipped. The body of a page is read only when the page names the wine — a
+  tech-sheet query is mostly PDFs, and a PDF is not page text — and when the pages name the bottle
+  and still describe nothing, the producer's own site is searched for the cuvée as a last resort,
+  with a misspelled producer name tolerated. A lookup that does not answer is not
   written off: it is asked again next time, and
   **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
   the search — “the provided text confirms the existence of this wine but does not contain specific

@@ -2,6 +2,7 @@ package com.wineverdict.app.ai
 
 import com.wineverdict.app.model.Wine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +73,37 @@ class ProducerLookupTest {
             ),
             ordered
         )
+    }
+
+    @Test
+    fun aMisspelledProducerStillFindsItsOwnSite() {
+        // The label read as "Propisce"; the winery spells it "Prospice".
+        assertTrue(ProducerLookup.resembles("https://www.prospice.wine/todays-tasting/", "Propisce"))
+        assertTrue(ProducerLookup.resembles("https://www.prospice.wine/", "Prospice"))
+        assertTrue(ProducerLookup.resembles("https://domaineserenewines.com/", "Domaine Serene"))
+    }
+
+    @Test
+    fun aStrangersHostIsNotTheProducers() {
+        assertFalse(ProducerLookup.resembles("https://www.vivino.com/en/x/w/8445499", "Propisce"))
+        assertFalse(ProducerLookup.resembles("https://www.cellartracker.com/wine.asp?iWine=1", "Propisce"))
+        assertFalse(ProducerLookup.resembles("https://gramercycellars.com/pdf", "Prospice"))
+        assertFalse(ProducerLookup.resembles("not a url", "Prospice"))
+    }
+
+    @Test
+    fun theSiteQueryAsksThatSiteForTheCuvee() {
+        val wine = Wine(producer = "Propisce", name = "Viognier Gamache Vineyard", vintage = 2023)
+        assertEquals(
+            "site:prospice.wine Viognier Gamache Vineyard",
+            ProducerLookup.siteQuery(wine, "prospice.wine")
+        )
+    }
+
+    @Test
+    fun theHostIsWhatTheUrlNames() {
+        assertEquals("prospice.wine", ProducerLookup.hostOf("https://www.Prospice.wine/todays-tasting/"))
+        assertEquals(null, ProducerLookup.hostOf("not a url"))
+        assertEquals(null, ProducerLookup.hostOf(""))
     }
 }

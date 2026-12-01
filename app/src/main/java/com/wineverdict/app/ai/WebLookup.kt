@@ -123,7 +123,7 @@ class WebLookup {
     /** The readable text of one page, up to [limit] characters. Empty when it cannot be used. */
     suspend fun pageText(url: String, limit: Int = 5000): String = withContext(Dispatchers.IO) {
         val html = get(url).orEmpty()
-        if (html.isBlank()) return@withContext ""
+        if (!looksLikeHtml(html)) return@withContext ""
         val withoutScripts = Regex(
             """(?is)<(script|style|noscript|svg|nav|footer|header|form|aside)[^>]*>.*?</\1>"""
         ).replace(html, " ")
@@ -133,6 +133,23 @@ class WebLookup {
             .replace(Regex("\\s+"), " ")
             .trim()
         text.take(limit)
+    }
+
+    /**
+     * Whether a fetched body is a page at all.
+     *
+     * A wine search returns tech sheets as PDFs — several of them, usually, and usually for
+     * another producer — and the fetch decodes those bytes as text. Stripped of tags that is a
+     * wall of binary, and handed it as page text the model does exactly what it is told: it
+     * reports that the text describes a different wine, which is true of the noise and tells the
+     * reader nothing. Empty is the honest answer, so the hit contributes its snippet and no body.
+     */
+    internal fun looksLikeHtml(body: String): Boolean {
+        val head = body.take(2048)
+        if (head.isBlank()) return false
+        if (head.startsWith("%PDF")) return false
+        if (head.any { it == '\u0000' }) return false
+        return head.contains('<')
     }
 
     /**

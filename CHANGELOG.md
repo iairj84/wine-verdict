@@ -3,6 +3,33 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.75: read the pages that name the wine, and the winery's own last
+
+**The 2023 Prospice Viognier was on CellarTracker with two reviews and read as undocumented.** The
+lookup was told to report only what its fetched pages say, and what it fetched was not a page about
+that wine: a search for "… tech sheet" returns nine PDFs from other producers, and `pageText` stripped
+HTML tags out of their bytes and handed the model 4,000 characters of PDF binary as page text. Of the
+six pages offered, the bodies of the first two *in engine order* were read — which is why a caveat
+about a Gramercy tech sheet is what came back.
+
+Three changes, all in the retrieval:
+
+- **A PDF is not a page.** A body without markup — a `%PDF` header, NUL bytes — reads as empty, so
+  the hit contributes its snippet and no noise. The model is never told that binary describes a wine.
+- **The bodies read are the ones that name the wine.** The producer's and the cuvée's distinctive
+  words are counted in each hit's title, address and snippet, and four pages that name it are read
+  instead of two in rank order. Pages about other bottlings still reach the model as titles and
+  snippets; they no longer displace the one that mentions this wine.
+- **The producer's own site is the last resort.** When the pages name the bottle and describe nothing,
+  the winery's domain is found by searching its name and searched once for the cuvée. A misspelled
+  producer is tolerated: the host is compared by edit distance with adjacent transposition counted as
+  one, so "Propisce" still finds prospice.wine. A note for the neighbouring vintage is accepted, with
+  the caveat saying which one — that is the note this bottle gets, because its own is behind a login,
+  a JavaScript review page and a paywall.
+
+Nothing is guessed and nothing is stamped: if the winery says nothing either, the answer is still the
+honest miss, and the bottle is asked again next time.
+
 ### 1.2.74: a plain no from the producer's page ends the lookup
 
 **1.2.73 stopped saving the label block, and the lookup then said less than it knew.** The 2023

@@ -236,7 +236,11 @@ class AiClient(
      * The producer's own page answers first: a tech sheet names the bottling, prints the ABV
      * and describes the wine in the producer's own words, and nothing else on the web is closer
      * to the bottle. A note ends the lookup, and so does a clear "no" that says why; the general
-     * query runs only when those pages were read and nobody has said anything about them.
+     * query runs only when those pages were read and nobody has said anything about them. When
+     * that comes back empty too and the pages did name the bottle, the producer's own site is
+     * searched once as a last resort — a winery's page is where the sentence about its own wine
+     * lives, and the one place a shop listing, a JavaScript review page and a paywall have not
+     * taken.
      *
      * Gemini's own Search grounding is not used: Google gates it behind billing, so a free key
      * answers 429 with a limit of zero and waiting never helps. The app retrieves instead — a
@@ -246,7 +250,13 @@ class AiClient(
      */
     suspend fun sourcedNotes(wine: Wine): SourcedNotes = withContext(Dispatchers.IO) {
         producerNotes(wine)?.let { return@withContext it }
-        extractNotes(wine, notesQuery(wine))
+        val query = notesQuery(wine)
+        val found = web.search(query)
+        val general = extractNotes(wine, query, found)
+        // The pages named the bottle and still described nothing: the producer's own site is the
+        // last place left, and it is asked rather than giving up on a bottle the web does know.
+        if (general.settles || !PageChoice.namesAny(found, wine)) return@withContext general
+        producerSiteNotes(wine) ?: general
     }
 
     /**
@@ -278,6 +288,55 @@ class AiClient(
     }
 
     /**
+     * The producer's own site, searched for the cuvée, when the open web described nothing.
+     *
+     * The 2023 Prospice Viognier is the case this exists for: CellarTracker answers a non-browser
+     * request with an empty body, Vivino draws its reviews in JavaScript, Decanter's review is
+     * behind a paywall, and the nine tech-sheet PDFs the query returns are other producers'. The
+     * winery's own site says what the wine tastes like — for the neighbouring vintage, which the
+     * prompt allows as long as the caveat says which one. So its domain is found by name and
+     * searched for the cuvée, and whatever it says is read the same way as any other page.
+     *
+     * Null is a miss: no site found, nothing on it that settles the lookup, or a search that
+     * could not be made. The general answer is kept either way, because a thin note about this
+     * bottle is still better than none.
+     */
+    private suspend fun producerSiteNotes(wine: Wine): SourcedNotes? {
+        if (wine.producer.isBlank()) return null
+        return try {
+            val host = producerHost(wine.producer) ?: return null
+            val query = ProducerLookup.siteQuery(wine, host)
+            val hits = web.search(query)
+            if (hits.isEmpty()) return null
+            extractNotes(wine, query, hits).takeIf { it.settles }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AiException) {
+            if (e.fatal) throw e
+            null
+        }
+    }
+
+    /**
+     * The producer's own domain, from a search for its name.
+     *
+     * The host has to look like the producer wrote it, with the tolerance of
+     * [ProducerLookup.resembles]: a label read off a photograph can transpose two letters, and the
+     * winery's domain is spelled the way the winery spells it.
+     */
+    private suspend fun producerHost(producer: String): String? = try {
+        web.search("$producer winery")
+            .firstNotNullOfOrNull { hit ->
+                ProducerLookup.hostOf(hit.url)?.takeIf { ProducerLookup.resembles(hit.url, producer) }
+            }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AiException) {
+        if (e.fatal) throw e
+        null
+    }
+
+    /**
      * What the pages answering [query] say about this bottle, as the model reports it.
      *
      * [hits] is the producer pass's own ordering when one ran; otherwise the search runs here.
@@ -291,14 +350,16 @@ class AiClient(
     ): SourcedNotes {
         val found = hits ?: web.search(query)
         if (found.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
-        val excerpts = found
-            .filter { it.url.startsWith("http") }
+        // Whose body is read: the pages that name this wine, not merely the ones the engine put
+        // first. A Viognier search ranks other producers' Viogniers and tech-sheet PDFs above the
+        // one page about the bottle, and a PDF is not a page at all ([WebLookup.looksLikeHtml]).
+        val excerpts = PageChoice.ordered(found.filter { it.url.startsWith("http") }, wine)
             .take(6)
             .mapNotNull { hit ->
                 val text = runCatching { web.pageText(hit.url, 4000) }.getOrNull().orEmpty()
                 if (text.length < 400) null else hit to text
             }
-            .take(2)
+            .take(4)
         val known = (excerpts.map { it.first.url } + found.take(8).map { it.url }).distinct()
         val evidence = buildString {
             append("SEARCH RESULTS for \"").append(query).append("\"\n")
