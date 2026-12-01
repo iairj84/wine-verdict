@@ -71,6 +71,17 @@ class NoteGuardTest {
     }
 
     @Test
+    fun aBlockOfFieldLabelsIsNotANote() {
+        // 1.2.72 saved exactly this as the 2023 Viognier's reference note: 52 characters, so long
+        // enough to pass the length rule, and nothing in it about the wine.
+        val labels = "ABV:\nDRINK:\nCOUNTRY:\nREGION:\nAPPELLATION:\nGRAPES:"
+
+        assertTrue(NoteGuard.isFieldBlock(labels))
+        assertFalse(NoteGuard.usable(labels))
+        assertFalse(NoteGuard.isMetaAnswer(labels))
+    }
+
+    @Test
     fun aNoteHasToBeAboutTheWineRatherThanThePages() {
         // The qualifier alone is not enough: the tail has to point at a page or a source, which is
         // what keeps "no tasting notes of vanilla" out of the meta bucket.

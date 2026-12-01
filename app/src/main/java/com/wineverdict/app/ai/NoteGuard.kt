@@ -7,7 +7,10 @@ package com.wineverdict.app.ai
  * not describe this bottling"), or it narrates its own search ("the provided text confirms the
  * existence of this wine but does not contain specific tasting notes"). The second is worse than the
  * first, because it reads like a description: 1.2.71 found one saved as a bottle's reference note
- * and printed under an Ask answer, credited to the pages that had failed to describe the wine.
+ * and printed under an Ask answer, credited to the pages that had failed to describe the wine. The
+ * third way is not to write a note at all: 1.2.72 saved the answer's own field labels — "ABV:" with
+ * nothing after it, then "DRINK:", and so on — because the reader ran NOTE on to the next label it
+ * knew ([ExtractionAnswer]).
  *
  * The patterns here are deliberately about the *search*, not about wine words, and every one of them
  * needs a phrase a tasting note has no reason to contain — "not available" alone is not enough, and
@@ -49,9 +52,13 @@ object NoteGuard {
 
     fun isMetaAnswer(note: String): Boolean = META.containsMatchIn(note)
 
+    /** True when the "note" is the answer's own field block — "ABV:", "DRINK:" — and no sentence. */
+    fun isFieldBlock(note: String): Boolean = ExtractionAnswer.isFieldBlock(note)
+
     /** True when the sentence is about the search rather than about the wine. */
     fun isNotANote(note: String): Boolean = isRefusal(note) || isMetaAnswer(note)
 
     /** Whether a lookup's note may be saved at all. */
-    fun usable(note: String): Boolean = note.trim().length >= MIN_NOTE && !isNotANote(note)
+    fun usable(note: String): Boolean =
+        note.trim().length >= MIN_NOTE && !isFieldBlock(note) && !isNotANote(note)
 }

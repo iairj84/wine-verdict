@@ -779,8 +779,7 @@ class AiClient(
 
         val matchLine = Regex("(?im)^\\s*MATCH\\s*:\\s*(yes|no|true|false)")
             .find(raw)?.groupValues?.get(1)?.lowercase()
-        val note = Regex("(?is)\\bNOTE\\s*:\\s*(.+?)(?=\\n\\s*(ABV|TAGS|SOURCES|CAVEAT)\\s*:|\\z)")
-            .find(raw)?.groupValues?.get(1)?.trim().orEmpty()
+        val note = ExtractionAnswer.note(raw)
         val abv = Regex("(?im)^\\s*ABV\\s*:\\s*([0-9]{1,2}(?:[.,][0-9]{1,2})?)\\s*%?")
             .find(raw)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
             ?.takeIf { it in 4.0..22.0 }

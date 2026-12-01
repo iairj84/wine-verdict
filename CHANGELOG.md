@@ -3,6 +3,27 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.73: an empty note is not a note
+
+**A lookup that described a different wine saved the answer's own field labels as the bottle's
+reference note.** The 2023 Propisce Viognier's page read `ABV:` / `DRINK:` / `COUNTRY:` / `REGION:` /
+`APPELLATION:` / `GRAPES:` with nothing after any of them, "From the web" credited to eight pages,
+and "Saved from 8 pages" under the button. The model had answered `MATCH: no` with an empty `NOTE`
+and one sentence of `CAVEAT`, and the reader ran `NOTE:` on to the next label it knew — `TAGS` — so
+the labels in between became the note. Fifty-two characters, so it cleared the length rule, and
+nothing in `NoteGuard` says a field name is not a description.
+
+`NOTE` now ends at the next label of the whole block, so an empty one reads as empty; a `MATCH: no`
+answer has no note at all, the way the JSON reader already treated it; and `NoteGuard` refuses a
+"note" that is only the block's own labels. So that bottle keeps its empty country, region and
+appellation, saves nothing, and the lookup reports the model's own sentence instead — "the provided
+tech sheet … is a different wine than the Gamache Vineyard bottling, and no other source provides
+descriptive details for the requested wine".
+
+**The bottles already carrying a label block are cleared**, by the same load-time repair that clears
+a sentence about the search: the note, its flavour words, its pages, and the notes stamp, so the
+details pass offers the bottle again.
+
 ### 1.2.72: the producer's own page answers first
 
 **A reference note used to come from whatever the search engine ranked first, which is a shop.**

@@ -130,7 +130,9 @@ Gemini or Groq — with your own key.
   **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
   the search — “the provided text confirms the existence of this wine but does not contain specific
   tasting notes” — is a miss and not a note, and a note saved that way before 1.2.71 is cleared the
-  next time the cellar loads, its flavour words and pages with it.
+  next time the cellar loads, its flavour words and pages with it. An answer that leaves the note
+  empty and prints the rest of its labels underneath — `ABV:`, `DRINK:`, `GRAPES:` — is a miss too,
+  and a note already saved that way is cleared with it.
 - **Two reminders, and both say why** — an hour after a wine list is read, a single notification
   asks how the wines were and **reopens that list**, not the app's front door. A second list replaces
   the first nudge, the permission is asked for when the list is read rather than at first launch.

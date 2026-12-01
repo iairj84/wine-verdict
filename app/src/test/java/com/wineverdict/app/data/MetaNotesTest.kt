@@ -55,6 +55,22 @@ class MetaNotesTest {
     }
 
     @Test
+    fun aBlockOfFieldLabelsGoesToo() {
+        val labelled = notANote.copy(
+            expertNotes = "ABV:\nDRINK:\nCOUNTRY:\nREGION:\nAPPELLATION:\nGRAPES:",
+            notesSource = "https://static1.squarespace.com/a https://www.cellartracker.com/b",
+            flavorTags = emptyList()
+        )
+
+        val cleaned = labelled.cleanMetaNote()
+
+        assertEquals("", cleaned.expertNotes)
+        assertEquals("", cleaned.notesSource)
+        assertEquals(0L, cleaned.notesCheckedAt)
+        assertEquals(12.9, cleaned.alcohol ?: 0.0, 0.0)
+    }
+
+    @Test
     fun aRealNoteIsLeftExactlyAsItStands() {
         assertSame(realNote, realNote.cleanMetaNote())
     }
