@@ -123,7 +123,10 @@ Gemini or Groq — with your own key.
   reference notes, the flavour words, the ABV the alcohol gate needs, the drinking window, the
   country, region and appellation, and the grapes. One lookup answers all of it in one request,
   three bottles run at a time, and anything the pages did not print stays empty rather than
-  estimated. A lookup that does not answer is not written off: it is asked again next time, and
+  estimated. The producer's own tech sheet is asked for first and read before any shop's page,
+  because it names the bottling and prints the figure in the producer's own words; when no producer
+  page answers, the general web is asked exactly as before. A lookup that does not answer is not
+  written off: it is asked again next time, and
   **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
   the search — “the provided text confirms the existence of this wine but does not contain specific
   tasting notes” — is a miss and not a note, and a note saved that way before 1.2.71 is cleared the

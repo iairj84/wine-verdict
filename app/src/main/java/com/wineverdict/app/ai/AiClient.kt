@@ -4,6 +4,7 @@ import com.wineverdict.app.data.Region
 import com.wineverdict.app.data.SettingsStore
 import com.wineverdict.app.model.ChatMessage
 import com.wineverdict.app.model.Wine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -223,6 +224,10 @@ class AiClient(
     /**
      * Reads published tasting notes for one bottle, with the pages they came from.
      *
+     * The producer's own page answers first: a tech sheet names the bottling, prints the ABV
+     * and describes the wine in the producer's own words, and nothing else on the web is closer
+     * to the bottle. Only when no producer page yields a note does the general query run.
+     *
      * Gemini's own Search grounding is not used: Google gates it behind billing, so a free key
      * answers 429 with a limit of zero and waiting never helps. The app retrieves instead — a
      * keyless search for the producer, cuvée and vintage, then the pages that answer it — and the
@@ -230,10 +235,49 @@ class AiClient(
      * nothing, and the note keeps the URLs it came from.
      */
     suspend fun sourcedNotes(wine: Wine): SourcedNotes = withContext(Dispatchers.IO) {
-        val query = notesQuery(wine)
-        val hits = web.search(query)
-        if (hits.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
-        val excerpts = hits
+        producerNotes(wine)?.let { return@withContext it }
+        extractNotes(wine, notesQuery(wine))
+    }
+
+    /**
+     * The producer's own page, or null when no producer page yielded a note.
+     *
+     * Null is not failure: the general query still runs after this. A refused search or a
+     * rejected key throws rather than falling through, because the second query would fail the
+     * same way; anything else — no hits, thin pages, an unreadable answer — just means the
+     * producer published nothing usable, and the general web is still worth asking.
+     */
+    private suspend fun producerNotes(wine: Wine): SourcedNotes? {
+        if (wine.producer.isBlank()) return null
+        try {
+            val query = ProducerLookup.query(wine)
+            val hits = web.search(query)
+            if (hits.isEmpty()) return null
+            val ordered = hits.sortedByDescending { ProducerLookup.hostScore(it.url, wine.producer) }
+            return extractNotes(wine, query, ordered).takeIf { it.notes.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AiException) {
+            if (e.fatal) throw e
+            return null
+        }
+    }
+
+    /**
+     * What the pages answering [query] say about this bottle, as the model reports it.
+     *
+     * [hits] is the producer pass's own ordering when one ran; otherwise the search runs here.
+     * Either way the same pages are read and the same extraction is asked, so a bottle the
+     * producer's page could not describe gets the same general answer it always did.
+     */
+    private suspend fun extractNotes(
+        wine: Wine,
+        query: String,
+        hits: List<WebLookup.Hit>? = null
+    ): SourcedNotes {
+        val found = hits ?: web.search(query)
+        if (found.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
+        val excerpts = found
             .filter { it.url.startsWith("http") }
             .take(6)
             .mapNotNull { hit ->
@@ -241,10 +285,10 @@ class AiClient(
                 if (text.length < 400) null else hit to text
             }
             .take(2)
-        val known = (excerpts.map { it.first.url } + hits.take(8).map { it.url }).distinct()
+        val known = (excerpts.map { it.first.url } + found.take(8).map { it.url }).distinct()
         val evidence = buildString {
             append("SEARCH RESULTS for \"").append(query).append("\"\n")
-            hits.take(8).forEach { hit ->
+            found.take(8).forEach { hit ->
                 append("- ").append(hit.title.ifBlank { hit.url }).append(" (").append(hit.url)
                     .append(")\n")
                 if (hit.snippet.isNotBlank()) append("  ").append(hit.snippet).append("\n")
@@ -261,7 +305,7 @@ class AiClient(
             temperature = 0.2,
             maxTokens = 1600
         )
-        parseExtraction(answer, known)
+        return parseExtraction(answer, known)
     }
 
     /**

@@ -3,6 +3,20 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.72: the producer's own page answers first
+
+**A reference note used to come from whatever the search engine ranked first, which is a shop.**
+The lookup now asks for the producer's tech sheet before the general web — `producer + cuvée +
+vintage + "tech sheet"` — and reads the hits that look like the producer's own site before any
+other: a page's host scores one for every long word of the producer's name it carries, so
+domaineserene.com scores two for Domaine Serene and a retailer scores nothing. Short words ("du",
+"de", "la") never count, because they sit in countless hosts. Ties keep the engine's order, so a
+shop is still read when no producer page answered, and a bottle the producer's page could not
+describe gets exactly the note it got before: only a producer pass that yields a note short-circuits
+the general query. A refused search or a rejected key still throws instead of falling through — the
+second query would fail the same way — while thin pages or an unreadable answer simply mean the
+producer published nothing usable.
+
 ### 1.2.71: a sentence about the search is not a tasting note
 
 **The 2023 Viognier's reference note read "The provided text confirms the existence of this wine but
