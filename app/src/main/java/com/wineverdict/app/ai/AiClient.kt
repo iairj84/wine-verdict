@@ -70,8 +70,17 @@ data class SourcedNotes(
     val country: String = "",
     val region: String = "",
     val appellation: String = "",
-    val grapes: List<String> = emptyList()
-)
+    val grapes: List<String> = emptyList(),
+    /**
+     * The model said plainly that the pages it was given describe another wine, so there is no
+     * note to take from them. Kept because that is an answer rather than a thin pass: a clear no
+     * with a reason ends the lookup.
+     */
+    val refused: Boolean = false
+) {
+    /** Whether this answer ends the lookup: a note, or a clear no that says why. */
+    val settles: Boolean get() = notes.isNotBlank() || (refused && caveat.isNotBlank())
+}
 
 /**
  * One client for every OpenAI-compatible provider Wine Verdict can use.
@@ -226,7 +235,8 @@ class AiClient(
      *
      * The producer's own page answers first: a tech sheet names the bottling, prints the ABV
      * and describes the wine in the producer's own words, and nothing else on the web is closer
-     * to the bottle. Only when no producer page yields a note does the general query run.
+     * to the bottle. A note ends the lookup, and so does a clear "no" that says why; the general
+     * query runs only when those pages were read and nobody has said anything about them.
      *
      * Gemini's own Search grounding is not used: Google gates it behind billing, so a free key
      * answers 429 with a limit of zero and waiting never helps. The app retrieves instead — a
@@ -246,6 +256,10 @@ class AiClient(
      * rejected key throws rather than falling through, because the second query would fail the
      * same way; anything else — no hits, thin pages, an unreadable answer — just means the
      * producer published nothing usable, and the general web is still worth asking.
+     *
+     * A clear no with a reason is not null. Those pages were read and the model named what was
+     * wrong with them, so that sentence is the answer: asking the same web again only replaces
+     * it with the second query's vaguer miss and costs two requests to say less.
      */
     private suspend fun producerNotes(wine: Wine): SourcedNotes? {
         if (wine.producer.isBlank()) return null
@@ -254,7 +268,7 @@ class AiClient(
             val hits = web.search(query)
             if (hits.isEmpty()) return null
             val ordered = hits.sortedByDescending { ProducerLookup.hostScore(it.url, wine.producer) }
-            return extractNotes(wine, query, ordered).takeIf { it.notes.isNotBlank() }
+            return extractNotes(wine, query, ordered).takeIf { it.settles }
         } catch (e: CancellationException) {
             throw e
         } catch (e: AiException) {
@@ -805,7 +819,8 @@ class AiClient(
         val grapes = DetailsFacts.grapes(field(raw, "GRAPES"))
         // A page that says it is another wine can still be useful for nothing at all: its years and
         // its appellation describe that wine, not this one.
-        val matched = matchLine != "no"
+        val refused = ExtractionAnswer.refused(raw)
+        val matched = !refused
 
         if (matchLine == null && note.isBlank()) {
             // Nothing recognisable came back. Say what did, rather than a message that leaves the
@@ -829,7 +844,7 @@ class AiClient(
                 tags = emptyList(),
                 sources = emptyList(),
                 caveat = caveat.ifBlank {
-                    if (matchLine == "no") "No page found described this bottling." else ""
+                    if (refused) "No page found described this bottling." else ""
                 },
                 alcohol = abv,
                 drinkFrom = if (matched) windowFrom else null,
@@ -837,7 +852,8 @@ class AiClient(
                 country = if (matched) country else "",
                 region = if (matched) region else "",
                 appellation = if (matched) appellation else "",
-                grapes = if (matched) grapes else emptyList()
+                grapes = if (matched) grapes else emptyList(),
+                refused = refused
             )
         }
         return SourcedNotes(
@@ -851,7 +867,8 @@ class AiClient(
             country = if (matched) country else "",
             region = if (matched) region else "",
             appellation = if (matched) appellation else "",
-            grapes = if (matched) grapes else emptyList()
+            grapes = if (matched) grapes else emptyList(),
+            refused = refused
         )
     }
 
@@ -919,7 +936,8 @@ class AiClient(
             country = if (describesThisWine) country else "",
             region = if (describesThisWine) region else "",
             appellation = if (describesThisWine) appellation else "",
-            grapes = if (describesThisWine) grapes else emptyList()
+            grapes = if (describesThisWine) grapes else emptyList(),
+            refused = !describesThisWine
         )
     }
 

@@ -3,6 +3,20 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.74: a plain no from the producer's page ends the lookup
+
+**1.2.73 stopped saving the label block, and the lookup then said less than it knew.** The 2023
+Viognier's producer pass answered `MATCH: no` with the reason spelled out — the tech sheet it found
+describes a different bottling — and a pass without a note fell through to the general query, so that
+sentence was thrown away and replaced by the second search's vaguer miss, at the price of one more
+search and one more extraction.
+
+A producer pass that comes back `MATCH: no` with a caveat now ends the lookup: `SourcedNotes.settles`
+is the rule — a note, or a clear no that says why — and the bottle page prints the model's own
+sentence. A pass with no caveat to print, a refused search, a rejected key or an unreadable answer
+still falls through exactly as before, because the general web is still worth asking when nobody has
+said anything about the pages.
+
 ### 1.2.73: an empty note is not a note
 
 **A lookup that described a different wine saved the answer's own field labels as the bottle's

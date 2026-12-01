@@ -125,7 +125,9 @@ Gemini or Groq — with your own key.
   three bottles run at a time, and anything the pages did not print stays empty rather than
   estimated. The producer's own tech sheet is asked for first and read before any shop's page,
   because it names the bottling and prints the figure in the producer's own words; when no producer
-  page answers, the general web is asked exactly as before. A lookup that does not answer is not
+  page answers, the general web is asked exactly as before — unless those pages were read and the
+  model said plainly they describe a different wine, in which case its own sentence is kept and the
+  second search is skipped. A lookup that does not answer is not
   written off: it is asked again next time, and
   **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
   the search — “the provided text confirms the existence of this wine but does not contain specific

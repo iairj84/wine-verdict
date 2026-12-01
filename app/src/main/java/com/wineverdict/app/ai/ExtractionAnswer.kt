@@ -32,12 +32,19 @@ internal object ExtractionAnswer {
     private val MATCH_NO = Regex("(?im)^[ \\t]*MATCH[ \\t]*:[ \\t]*(?:no|false)\\b")
 
     /**
+     * Whether the answer says its pages describe a different wine. That is a judgement about the
+     * pages rather than a thin answer, so the lookup stops on it instead of asking the same web a
+     * second time.
+     */
+    fun refused(raw: String): Boolean = MATCH_NO.containsMatchIn(raw)
+
+    /**
      * What the answer put under NOTE: empty when it says it is another wine, empty when NOTE is
      * empty and the next line is simply the next label, and the sentences otherwise — a note
      * wrapped over two lines keeps both.
      */
     fun note(raw: String): String {
-        if (MATCH_NO.containsMatchIn(raw)) return ""
+        if (refused(raw)) return ""
         val start = Regex("(?im)^[ \\t]*NOTE[ \\t]*:").find(raw) ?: return ""
         val rest = raw.substring(start.range.last + 1)
         val end = NEXT_LABEL.find(rest)?.range?.first ?: rest.length
