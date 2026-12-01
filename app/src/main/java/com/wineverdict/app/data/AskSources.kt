@@ -37,16 +37,27 @@ object AskSources {
         if (answer.isBlank()) return emptyList()
         val text = answer.lowercase()
         val spoken = WORD.findAll(text).map { it.value }.toSet()
-        return wines.mapNotNull { wine ->
+        val matched = wines.mapNotNull { wine ->
             val key = WORD.findAll(wine.title.lowercase())
                 .map { it.value }
                 .filter { it.length >= 4 && it.any { char -> !char.isDigit() } }
                 .distinct()
                 .toList()
-            if (key.size < 2 || !spoken.containsAll(key)) return@mapNotNull null
-            // Where the answer first places the longest word: that is the bottle's real position in
-            // it. The vintage starts most titles, so keying on it would tie every hit at character 0.
-            val at = text.indexOf(key.maxByOrNull { it.length } ?: key.first())
+            if (key.size < 2 || !spoken.containsAll(key)) null else wine to key
+        }
+        // A word two bottles share says nothing about which of them a sentence is about: two vintages
+        // of one cuvée share every word, so ordering on "Viognier" put the 2023 above the 2021 the
+        // answer had named first. Order on a word only this bottle has, and a vintage pair on its own
+        // year instead.
+        val shared = matched.flatMap { (_, key) -> key }.groupingBy { it }.eachCount()
+        return matched.map { (wine, key) ->
+            val own = key.filter { shared[it] == 1 }
+            val year = wine.vintage?.toString()?.takeIf { spoken.contains(it) }
+            val at = when {
+                own.isNotEmpty() -> own.minOf { text.indexOf(it) }
+                year != null -> text.indexOf(year)
+                else -> key.minOf { text.indexOf(it) }
+            }
             at to wine
         }
             .sortedBy { (at, _) -> at }

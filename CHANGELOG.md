@@ -3,6 +3,34 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.71: a sentence about the search is not a tasting note
+
+**The 2023 Viognier's reference note read "The provided text confirms the existence of this wine but
+does not contain specific tasting notes describing its flavor or aroma profile."** That is the
+lookup describing its own search, saved as the bottle's note and credited to decanter.com and
+vivino.com, then printed under an Ask answer as though those pages had said it. `parseExtraction` was
+supposed to refuse exactly this: it looked for "no specific tasting notes" and the sentence said
+"does not contain specific tasting notes"; it looked for "describe" and the sentence said
+"describing". The guards now live in `NoteGuard`, one definition for the lookup and the repair, and
+cover a refusal, an answer about the provided text or the pages, a confirmation of existence, and
+"no tasting notes" only where the sentence points at a page. A real note that says a flavour is
+missing — "no notes of oak, only graphite and cassis" — still saves.
+
+**The notes already saved that way are cleared.** A bottle whose reference note matches the guard
+loses the note, its flavour words and its pages, and its notes stamp resets to never-asked so the
+details pass offers it again; a note that was never a note must not read as a bottle somebody
+checked. The repair runs on the way in and on a restore, the same way the import placeholder repair
+does, and touches nothing else on the record.
+
+**Two vintages of one wine are ordered by their year.** The reference block under an Ask answer
+matched every title word, so both bottles pointed at the same position in the answer and fell back to
+cellar order: the 2023 printed above the 2021 the answer had named first. Blocks now order on a word
+only that bottle has, and a vintage pair on its own year.
+
+**And the prompt says not to rank them.** "The 2023 lacks the integration of the 2021" was on
+neither line — the 2023's record holds no tasting words at all — so the chat brief now says two
+vintages of one wine are not compared on quality, only on what each line prints.
+
 ### 1.2.70: the Ask answer is held to the bottle's own note
 
 **"Green pepper and smoked meats" described a Syrah whose note says pipe tobacco, wet stone and

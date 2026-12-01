@@ -771,19 +771,13 @@ class AiClient(
             throw AiException("The model's answer could not be read: \"$excerpt\"")
         }
 
-        val refusal = Regex(
-            "(?i)(does not|doesn't|cannot|can't|could not|no information|not enough).{0,40}" +
-                "(describe|match|information|say|find|identify)"
-        ).containsMatchIn(note)
-        // A model that has nothing will still describe the wine's colour and region and then admit
-        // the tasting notes are missing. That admission is a miss, not a tasting note: saving it
-        // puts a database summary in the record under a critic's authority.
-        val metaAnswer = Regex(
-            "(?i)(no (specific )?tasting notes|" +
-                "tasting notes (for|of) .{0,60}(are|is|were) (not|un)|" +
-                "not (available|published|provided|found)|while (specific )?tasting notes)"
-        ).containsMatchIn(note)
-        val usable = note.length >= 40 && !refusal && !metaAnswer
+        // A refusal, or a sentence about the search rather than the wine, is a miss and not a
+        // tasting note. 1.2.70 found the second kind saved as a bottle's reference note — "the
+        // provided text confirms the existence of this wine but does not contain specific tasting
+        // notes" — and printed under an Ask answer, credited to the pages that had described
+        // nothing. The patterns live in NoteGuard because the repair of notes saved before it has
+        // to agree with the lookup on what counts.
+        val usable = NoteGuard.usable(note)
         if (!usable) {
             // The note is unusable, but the figure may not be: an unhelpful description and a
             // printed ABV are different claims from the same page, and the gate needs the second.
@@ -868,10 +862,13 @@ class AiClient(
             ?.filter { it.isNotBlank() && known.contains(it) }
             ?.distinct()
             .orEmpty()
+        // JSON is not a licence to save a sentence about the search as a note, so the same guard
+        // runs here: an answer that is not a note takes its flavour words and its pages with it.
+        val usable = notes.isBlank() || NoteGuard.usable(notes)
         return SourcedNotes(
-            notes = notes,
-            tags = tags,
-            sources = if (notes.isBlank()) emptyList() else cited.ifEmpty { known.take(2) },
+            notes = if (usable) notes else "",
+            tags = if (usable) tags else emptyList(),
+            sources = if (usable && notes.isNotBlank()) cited.ifEmpty { known.take(2) } else emptyList(),
             caveat = caveat,
             alcohol = alcohol,
             drinkFrom = if (describesThisWine) windowFrom else null,

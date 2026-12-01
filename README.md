@@ -124,7 +124,10 @@ Gemini or Groq — with your own key.
   country, region and appellation, and the grapes. One lookup answers all of it in one request,
   three bottles run at a time, and anything the pages did not print stays empty rather than
   estimated. A lookup that does not answer is not written off: it is asked again next time, and
-  **Look again** re-asks the bottles whose pages had nothing to say.
+  **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
+  the search — “the provided text confirms the existence of this wine but does not contain specific
+  tasting notes” — is a miss and not a note, and a note saved that way before 1.2.71 is cleared the
+  next time the cellar loads, its flavour words and pages with it.
 - **Two reminders, and both say why** — an hour after a wine list is read, a single notification
   asks how the wines were and **reopens that list**, not the app's front door. A second list replaces
   the first nudge, the permission is asked for when the list is read rather than at first launch.

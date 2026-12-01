@@ -87,6 +87,24 @@ class AskSourcesTest {
     }
 
     @Test
+    fun twoVintagesOfOneWineAreOrderedByTheirOwnYear() {
+        // The whole title is shared — Viognier, Gamache, Vineyard, Prospice — so the order has to
+        // come from the year, or the 2023 (named second) printed above the 2021.
+        val twentyOne = Wine(name = "Viognier Gamache Vineyard", producer = "Prospice", vintage = 2021)
+        val twentyThree = Wine(name = "Viognier Gamache Vineyard", producer = "Prospice", vintage = 2023)
+        val answer = "2021 Prospice Viognier Gamache Vineyard is the pick. The 2023 Prospice " +
+            "Viognier Gamache Vineyard loses because it is younger."
+
+        assertEquals(
+            listOf(
+                "2021 Viognier Gamache Vineyard \u00b7 Prospice",
+                "2023 Viognier Gamache Vineyard \u00b7 Prospice"
+            ),
+            AskSources.cited(answer, listOf(twentyThree, twentyOne)).map { it.title }
+        )
+    }
+
+    @Test
     fun aBottleNobodyHasLookedUpSaysSoRatherThanGoingQuiet() {
         val bare = Wine(name = "Barolo Riserva", producer = "Cascina Chicco", vintage = 2018)
         val cited = AskSources.cited("Open the 2018 Cascina Chicco Barolo Riserva.", listOf(bare))
@@ -126,6 +144,21 @@ class AskSourcesTest {
         assertTrue(
             "the note's second sentence used to be cut off, which is the gap the answer filled",
             system.contains("offering outstanding length and minerality.")
+        )
+    }
+
+    @Test
+    fun thePromptForbidsRankingTwoVintagesOnQuality() {
+        val system = Prompts.chat(
+            tasteMd = "taste",
+            cellar = CellarData(wines = listOf(syrah, cabernetFranc)),
+            currency = "USD"
+        )
+        assertTrue(
+            system,
+            system.contains(
+                "Two vintages of the same wine are not ranked against each other on quality."
+            )
         )
     }
 

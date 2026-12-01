@@ -934,6 +934,7 @@ object Prompts {
         - What you know about a bottle is its line in MY CELLAR and nothing more: name, type, region, appellation, grapes, alcohol, drinking window, my note, the flavours line and any "app gate check". General knowledge of a grape, style or appellation is allowed, but only spoken as general ("a Barolo this young is tannic"), never as a fact about that bottle ("its restrained oak", "cool-site fruit", "bright acidity", "its likely fuller oak") unless its line says so. When a line carries no tasting words, add none: judge fit from type, grape, region, alcohol, window and my note.
         - Say why each pick matches the food, the occasion or my taste. Mention the drinking window when it matters (for example "drink now, past its peak", or "hold, still young").
         - A line marked "sourced notes" was read from published pages I looked up: you may state it as fact about that bottle. Everything else on the line is a record field, not a tasting note.
+        - Two vintages of the same wine are not ranked against each other on quality. "The 2023 lacks the integration of the 2021" is on neither line: compare only what each line prints — alcohol, window, my note, the sourced note, a gate check — and say so when the record cannot tell them apart.
         - When I ask for a plan — a meal, a day, a number of bottles — use this shape and nothing else:
           First line: how many bottles, and the order to open them.
           Then, for each bottle, four short lines:

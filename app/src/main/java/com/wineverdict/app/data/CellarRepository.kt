@@ -52,7 +52,7 @@ class CellarRepository(context: Context) {
             // A cellar imported before the placeholder fix carries "Unknown" on the end of most
             // names. The repair runs on the way in, and the file is rewritten only when it actually
             // changed something.
-            val cleaned = loaded.withPlaceholdersCleared()
+            val cleaned = loaded.withPlaceholdersCleared().withMetaNotesCleared()
             _data.value = cleaned
             if (cleaned != loaded) persist(cleaned)
             pruneLabelPhotos(cleaned)
@@ -556,7 +556,7 @@ class CellarRepository(context: Context) {
     suspend fun replaceAll(next: CellarData) = mutate { current ->
         // A backup written before the placeholder fix still carries the word; a restore must not
         // put it back on the cards.
-        next.withPlaceholdersCleared().copy(
+        next.withPlaceholdersCleared().withMetaNotesCleared().copy(
             locations = next.locations.ifEmpty {
                 current.locations.ifEmpty { defaultLocations() }
             }
@@ -613,7 +613,7 @@ class CellarRepository(context: Context) {
     suspend fun mergeCellar(incoming: CellarData): MergeOutcome {
         val names = incoming.locations.associate { it.id to it.name }
         val rows = incoming.wines.map { wine ->
-            val cleaned = wine.cleanPlaceholders()
+            val cleaned = wine.cleanMetaNote().cleanPlaceholders()
             ImportRow(
                 wine = cleaned.copy(locationId = null),
                 locationName = wine.locationId?.let { names[it] }.orEmpty()
