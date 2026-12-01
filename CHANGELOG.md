@@ -3,6 +3,30 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.76: a caveat that disowns its note takes the note with it
+
+**1.2.75 got the pages right and saved the wrong thing.** The 2023 Viognier's lookup returned "This
+wine is sourced from the Gamache Vineyard in Washington. It is crafted to showcase the specific
+characteristics of this site." — a provenance blurb, 145 characters, no meta phrase inside it — and
+underneath it printed the model's own sentence: "the search results confirm the existence of this
+specific wine but do not provide tasting notes or technical details." The answer disowned its note,
+the reader kept it, and credited it to the first page on the list, which the model had not used.
+
+The caveat now governs the note. `NoteGuard.caveatDisownsNotes` reads the caveat for the shapes that
+mean the pages described nothing — "confirm(s) the existence", "do/does not provide/contain …
+tasting notes", "no tasting or descriptive text" — and `usableAnswer` refuses a note they disown, on
+the labelled answer and on the JSON one. Nothing is saved, no page is credited, and because the
+answer no longer settles the lookup falls through to the producer's own site: the step 1.2.75 added
+for exactly this bottle, which the blurb had been enough to skip.
+
+A caveat that names a year is never a disowning: "the note is from the 2024 rather than the 2023"
+is pointing at the note it kept, and that is the note the producer's own site exists to bring back.
+Deleting it would undo the thing that stepped in.
+
+**Not fixed:** the blurb already saved on the 2023 stays until that bottle is looked up again, because
+the repair at load time cannot tell a marketing sentence from a tasting note — and deliberately so,
+since the guards avoid wine words. The next lookup overwrites it.
+
 ### 1.2.75: read the pages that name the wine, and the winery's own last
 
 **The 2023 Prospice Viognier was on CellarTracker with two reviews and read as undocumented.** The

@@ -896,7 +896,14 @@ class AiClient(
         // notes" — and printed under an Ask answer, credited to the pages that had described
         // nothing. The patterns live in NoteGuard because the repair of notes saved before it has
         // to agree with the lookup on what counts.
-        val usable = NoteGuard.usable(note)
+        //
+        // 1.2.75 read the caveat and then ignored it: the 2023 Viognier saved "This wine is
+        // sourced from the Gamache Vineyard in Washington. It is crafted to showcase the specific
+        // characteristics of this site." with, underneath it, the model's own "the search
+        // results ... do not provide tasting notes or technical details". A caveat that says the
+        // pages hold no description governs the note: it is discarded, no page is credited to it,
+        // and the answer stops settling, so the producer's own site is asked for the real one.
+        val usable = NoteGuard.usableAnswer(note, caveat)
         if (!usable) {
             // The note is unusable, but the figure may not be: an unhelpful description and a
             // printed ABV are different claims from the same page, and the gate needs the second.
@@ -985,7 +992,7 @@ class AiClient(
             .orEmpty()
         // JSON is not a licence to save a sentence about the search as a note, so the same guard
         // runs here: an answer that is not a note takes its flavour words and its pages with it.
-        val usable = notes.isBlank() || NoteGuard.usable(notes)
+        val usable = notes.isBlank() || NoteGuard.usableAnswer(notes, caveat)
         return SourcedNotes(
             notes = if (usable) notes else "",
             tags = if (usable) tags else emptyList(),

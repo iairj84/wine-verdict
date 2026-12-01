@@ -130,7 +130,10 @@ Gemini or Groq — with your own key.
   second search is skipped. The body of a page is read only when the page names the wine — a
   tech-sheet query is mostly PDFs, and a PDF is not page text — and when the pages name the bottle
   and still describe nothing, the producer's own site is searched for the cuvée as a last resort,
-  with a misspelled producer name tolerated. A lookup that does not answer is not
+  with a misspelled producer name tolerated. When the answer's own caveat says the pages hold no
+  description, its note is discarded and no page is credited to it — the lookup falls through
+  instead of saving a blurb — unless the caveat names the vintage it did describe, which is the
+  case the producer's own site exists for. A lookup that does not answer is not
   written off: it is asked again next time, and
   **Look again** re-asks the bottles whose pages had nothing to say. An answer that only describes
   the search — “the provided text confirms the existence of this wine but does not contain specific

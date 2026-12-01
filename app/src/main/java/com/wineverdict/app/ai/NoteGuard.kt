@@ -58,6 +58,46 @@ object NoteGuard {
     /** True when the sentence is about the search rather than about the wine. */
     fun isNotANote(note: String): Boolean = isRefusal(note) || isMetaAnswer(note)
 
+    /** A four-digit year: a caveat that names one is pointing at the note it did keep. */
+    private val YEAR = Regex("\\b(?:19|20)\\d{2}\\b")
+
+    /**
+     * A caveat saying the pages hold no description of the wine, whatever NOTE came with it.
+     *
+     * 1.2.75 saved "This wine is sourced from the Gamache Vineyard in Washington. It is crafted
+     * to showcase the specific characteristics of this site." — 145 characters, no meta phrase
+     * inside it, so the note guard passed it — under the model's own caveat that the search
+     * results "do not provide tasting notes or technical details". The answer disowned its note
+     * and the app kept it anyway, credited to a page the model had not used.
+     */
+    private val NO_DESCRIPTION = Regex(
+        "(?i)(" +
+            "\\b(no|any) (specific |published |available |usable |real )?" +
+            "(tasting|flavour|flavor|sensory|descriptive) " +
+            "(notes?|text|details?|information|description)" +
+            "|\\b(do not|does not|did not|don't|doesn't) " +
+            "(provide|contain|include|offer|give|carry|have)" +
+            ".{0,40}(tasting|flavour|flavor|sensory|descriptive|description|detail|notes?)" +
+            "|\\b(confirms?|confirming) (only )?the existence" +
+            ")"
+    )
+
+    /**
+     * Whether a caveat says the pages described nothing. A caveat that names a year does not: it
+     * is pointing at the note it kept — "the note is from the 2024 rather than the 2023" — which
+     * is the note the producer's own site exists to bring back, and deleting it would undo the
+     * very thing that stepped in.
+     */
+    fun caveatDisownsNotes(caveat: String): Boolean {
+        if (caveat.isBlank()) return false
+        if (YEAR.containsMatchIn(caveat)) return false
+        return NO_DESCRIPTION.containsMatchIn(caveat)
+    }
+
+    /** Whether a lookup's answer may be saved: the note is a note, and its caveat does not disown it. */
+    fun usableAnswer(note: String, caveat: String): Boolean =
+        usable(note) && !caveatDisownsNotes(caveat)
+
     /** Whether a lookup's note may be saved at all. */
     fun usable(note: String): Boolean =
         note.trim().length >= MIN_NOTE && !isFieldBlock(note) && !isNotANote(note)
