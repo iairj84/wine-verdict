@@ -19,8 +19,8 @@ internal object ExtractionAnswer {
 
     /** Every label the extract prompt asks for, in the order it asks. */
     private val LABELS = listOf(
-        "MATCH", "NOTE", "ABV", "DRINK", "COUNTRY", "REGION", "APPELLATION", "GRAPES", "TAGS",
-        "SOURCES", "CAVEAT"
+        "MATCH", "NOTE", "ABV", "VINTAGE", "DRINK", "COUNTRY", "REGION", "APPELLATION",
+        "GRAPES", "TAGS", "SOURCES", "CAVEAT"
     )
 
     /** The start of the next label line, which is where a section stops. */

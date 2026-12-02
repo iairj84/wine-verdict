@@ -133,6 +133,47 @@ class ScanWebTest {
     }
 
     @Test
+    fun aNeighbouringVintagesSheetFillsOnlyTheStableFacts() {
+        // 2020 Artesa Tempranillo: no page of its own, 2016 and 2017 tech sheets that print the
+        // ABV, the place and the grapes. Those land; the note does not, because it is not this
+        // year's wine, and the scan's own prose stays where it is.
+        val near = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            alcohol = 14.5,
+            fromVintage = 2017,
+            country = "USA",
+            region = "Napa Valley",
+            appellation = "Carneros",
+            grapes = listOf("Tempranillo"),
+            caveat = "The technical sheet is the 2017 vintage, not this bottle's."
+        )
+        val scan = label().copy(expertNotes = "The scan's own reading.")
+        val after = ScanWeb.withFound(scan, near, NOW)
+        assertEquals(14.5, after.alcohol)
+        assertEquals("Carneros", after.appellation)
+        assertEquals(listOf("Tempranillo"), after.grapes)
+        assertEquals("The scan's own reading.", after.expertNotes)
+        assertEquals("", after.notesSource)
+        assertEquals(NOW, after.alcoholCheckedAt)
+    }
+
+    @Test
+    fun theAbvLineNamesTheYearTheSheetDescribed() {
+        assertEquals(
+            "ABV 14.5% — the 2017 tech sheet, not this label.",
+            ScanWeb.abvLine(found(alcohol = 14.5).copy(fromVintage = 2017))
+        )
+        assertEquals(
+            "ABV 14.1% — read from a published page, not the label.",
+            ScanWeb.abvLine(found(alcohol = 14.1))
+        )
+        assertNull(ScanWeb.abvLine(found()))
+        assertNull(ScanWeb.abvLine(null))
+    }
+
+    @Test
     fun theSourceLineNamesThePagesAndSaysNothingWhenThereAreNone() {
         val cited = found().copy(sources = listOf("https://www.cellartracker.com/wine.asp?iWine=1"))
         assertTrue(ScanWeb.sourceLine(cited).startsWith("From the web"))

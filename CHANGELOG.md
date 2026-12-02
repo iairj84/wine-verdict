@@ -3,6 +3,27 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.80: a neighbouring vintage's tech sheet answers what this year's label cannot
+
+A young vintage often has no page of its own while the two before it do. The 2020 Artesa
+Tempranillo had none — the search returned the 2016 and 2017 technical sheets — and the answer was
+*the provided search results only contain technical sheets for the 2016 and 2017 vintages, not the
+2020*, so the card fell back to a range and the bottle kept no ABV at all. Those sheets print
+exactly what the label cannot: the figure, the place and the grapes.
+
+So a wine whose own year settles nothing is asked about again **without the year** (one extra
+search, snippets only — a tech sheet is a PDF, and its ABV is in the result text that found it),
+and a page about the same producer and cuvée in another year is now evidence for the facts that do
+not move between vintages: **ABV, country, region, appellation and grapes**. It is never evidence
+for the note, the flavour words or the drinking window — flavour moves with the year — and the
+answer must name the year it read, in a new `VINTAGE` field. The card says so plainly: *ABV 14.5% —
+the 2017 tech sheet, not this label.*, and a caveat naming the year is written when the model gives
+none. **VINTAGE** also joined the block's labels, so an empty `NOTE:` followed by a year is still
+an empty note rather than a note made of the label.
+
+The lookup's budget went from 45 to 55 seconds to pay for the third search; the verdict is already
+on screen while it runs.
+
 ### 1.2.79: judge the bottle, not the label's blanks
 
 A shop card was grading a complete set of unknowns. **ABV unknown — check the label**, *Residual

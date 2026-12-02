@@ -63,6 +63,14 @@ data class SourcedNotes(
     val caveat: String = "",
     /** The ABV a page printed for this bottling, when one did. Never estimated. */
     val alcohol: Double? = null,
+    /**
+     * The year the pages actually described, when it is not this bottle's. A tech sheet is
+     * published per vintage and a young one often has none while the two before it do; the ABV,
+     * the place and the grapes do not drift between those years, so a 2017 sheet answers what a
+     * 2020 label cannot. Kept apart from the bottle's own vintage so the card can say which year
+     * it read, and so the note is never taken from it: flavour does move with the year.
+     */
+    val fromVintage: Int? = null,
     /** The first year the pages say it is ready. Null when no page gives a window. */
     val drinkFrom: Int? = null,
     /** The last year they say it stays good. Null when no page gives one. */
@@ -253,9 +261,15 @@ class AiClient(
         val query = notesQuery(wine)
         val found = web.search(query)
         val general = extractNotes(wine, query, found)
+        if (general.settles) return@withContext general
+        // The year on the label has no pages, but a neighbouring vintage of the same cuvée
+        // usually does: a tech sheet prints the ABV, the place and the grapes, and none of those
+        // moves between years the way the flavour does. Asked before the producer's site because
+        // the year-less query is what surfaces those sheets in the first place.
+        nearVintageNotes(wine)?.let { return@withContext it }
         // The pages named the bottle and still described nothing: the producer's own site is the
         // last place left, and it is asked rather than giving up on a bottle the web does know.
-        if (general.settles || !PageChoice.namesAny(found, wine)) return@withContext general
+        if (!PageChoice.namesAny(found, wine)) return@withContext general
         producerSiteNotes(wine) ?: general
     }
 
@@ -318,6 +332,38 @@ class AiClient(
     }
 
     /**
+     * The same bottling a year or two away, when the label's own year found nothing.
+     *
+     * A tech sheet is written per vintage, and the newest is often the one nobody has published
+     * yet: the 2020 Artesa Tempranillo had no page, while its 2016 and 2017 sheets printed the
+     * ABV, the place and the grapes. Those are the facts that do not drift between years, so the
+     * query is asked again without the year, and the answer has to name the year it read
+     * ([SourcedNotes.fromVintage]) — a sheet from 2017 may state the ABV, never the 2020 note.
+     *
+     * Null is a miss: no pages, or pages that named nothing stable. The general answer is kept.
+     */
+    private suspend fun nearVintageNotes(wine: Wine): SourcedNotes? {
+        if (wine.vintage == null) return null
+        return try {
+            val query = ProducerLookup.nearQuery(wine)
+            val hits = web.search(query)
+            if (hits.isEmpty()) return null
+            // Snippets only: the sheets that answer are PDFs, which are not pages the app can
+            // read, and their figures are in the result text that found them.
+            extractNotes(wine, query, hits, pages = 0).takeIf { answer ->
+                answer.fromVintage != null && answer.fromVintage != wine.vintage &&
+                    (answer.alcohol != null || answer.appellation.isNotBlank() ||
+                        answer.grapes.isNotEmpty())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AiException) {
+            if (e.fatal) throw e
+            null
+        }
+    }
+
+    /**
      * The producer's own domain, from a search for its name.
      *
      * The host has to look like the producer wrote it, with the tolerance of
@@ -346,20 +392,31 @@ class AiClient(
     private suspend fun extractNotes(
         wine: Wine,
         query: String,
-        hits: List<WebLookup.Hit>? = null
+        hits: List<WebLookup.Hit>? = null,
+        /**
+         * How many pages to open. Zero reads the snippets alone, which is what the near-vintage
+         * pass does: a tech sheet is a PDF, [WebLookup.pageText] will not read it, and its ABV is
+         * in the result snippet anyway — so the third search of a miss costs one small call
+         * instead of four page fetches the scan's budget cannot spare.
+         */
+        pages: Int = 4
     ): SourcedNotes {
         val found = hits ?: web.search(query)
         if (found.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
         // Whose body is read: the pages that name this wine, not merely the ones the engine put
         // first. A Viognier search ranks other producers' Viogniers and tech-sheet PDFs above the
         // one page about the bottle, and a PDF is not a page at all ([WebLookup.looksLikeHtml]).
-        val excerpts = PageChoice.ordered(found.filter { it.url.startsWith("http") }, wine)
-            .take(6)
-            .mapNotNull { hit ->
-                val text = runCatching { web.pageText(hit.url, 4000) }.getOrNull().orEmpty()
-                if (text.length < 400) null else hit to text
-            }
-            .take(4)
+        val excerpts = if (pages <= 0) {
+            emptyList()
+        } else {
+            PageChoice.ordered(found.filter { it.url.startsWith("http") }, wine)
+                .take(6)
+                .mapNotNull { hit ->
+                    val text = runCatching { web.pageText(hit.url, 4000) }.getOrNull().orEmpty()
+                    if (text.length < 400) null else hit to text
+                }
+                .take(pages)
+        }
         val known = (excerpts.map { it.first.url } + found.take(8).map { it.url }).distinct()
         val evidence = buildString {
             append("SEARCH RESULTS for \"").append(query).append("\"\n")
@@ -809,6 +866,7 @@ class AiClient(
         MATCH: yes or no
         NOTE: two to four sentences
         ABV: number or empty
+        VINTAGE: year or empty
         DRINK: from-to or empty
         COUNTRY: name or empty
         REGION: name or empty
@@ -818,8 +876,17 @@ class AiClient(
         SOURCES: url url
         CAVEAT: one sentence
 
-        - MATCH is yes only when the text describes this producer and this cuvée. Another vintage
-          of the same wine is acceptable when CAVEAT says which one.
+        - MATCH is yes when the text describes this producer and this cuvée. A page or a snippet
+          about the same wine in another year is a match for the facts that do not move between
+          years: the ABV, the place and the grapes.
+        - Never take NOTE, TAGS or DRINK from another vintage. Flavour moves with the year; the
+          figure does not. When the only text you have describes another year, leave NOTE, TAGS
+          and DRINK empty, fill ABV, COUNTRY, REGION, APPELLATION and GRAPES from it, and put the
+          year it describes in VINTAGE. A search-result snippet that prints "2017 Tempranillo
+          14.5% vol" is enough for the ABV.
+        - VINTAGE is the four-digit year the evidence describes when that is not the vintage above:
+          empty when the text is about this bottle's year, empty when no text names a year. It is
+          never the vintage you were given, and never a guess.
         - NOTE is 2 to 4 sentences taken from the text: how it smells, tastes and feels, and how it
           drinks now. Paraphrase; never copy a sentence word for word.
         - ABV is the alcohol figure the text prints for this bottling (14.1 from "14.1% vol"). Leave
@@ -865,6 +932,13 @@ class AiClient(
             .orEmpty()
         val caveat = Regex("(?im)^\\s*CAVEAT\\s*:\\s*(.*)$").find(raw)?.groupValues?.get(1)
             ?.trim().orEmpty()
+        val fromVintage = Regex("(?im)^\\s*VINTAGE\\s*:\\s*((?:19|20)\\d{2})")
+            .find(raw)?.groupValues?.get(1)?.toIntOrNull()
+        // A neighbouring vintage's sheet is an answer for the stable facts and not for the note,
+        // so the card has to say which year it read even when the model wrote no caveat.
+        val stated = caveat.ifBlank {
+            fromVintage?.let { "The technical sheet is the $it vintage, not this bottle's." }.orEmpty()
+        }
         val cited = Regex("https?://[^\\s,;)\\]]+")
             .findAll(Regex("(?im)^\\s*SOURCES\\s*:\\s*(.*)$").find(raw)?.groupValues?.get(1).orEmpty())
             .map { it.value.trimEnd('.', ',') }
@@ -911,10 +985,11 @@ class AiClient(
                 notes = "",
                 tags = emptyList(),
                 sources = emptyList(),
-                caveat = caveat.ifBlank {
+                caveat = stated.ifBlank {
                     if (refused) "No page found described this bottling." else ""
                 },
                 alcohol = abv,
+                fromVintage = fromVintage,
                 drinkFrom = if (matched) windowFrom else null,
                 drinkTo = if (matched) windowTo else null,
                 country = if (matched) country else "",
@@ -928,8 +1003,9 @@ class AiClient(
             notes = note,
             tags = tags,
             sources = cited.ifEmpty { known.take(2) },
-            caveat = caveat,
+            caveat = stated,
             alcohol = abv,
+            fromVintage = fromVintage,
             drinkFrom = if (matched) windowFrom else null,
             drinkTo = if (matched) windowTo else null,
             country = if (matched) country else "",
@@ -962,6 +1038,10 @@ class AiClient(
         val caveat = root["caveat"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
         val alcohol = root["alcohol"]?.jsonPrimitive?.contentOrNull
             ?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it in 4.0..22.0 }
+        // Only the evidence's year, never the bottle's: a JSON answer that echoes "vintage": 2020
+        // is naming the wine it was asked about, not the sheet it read.
+        val fromVintage = root["evidence_vintage"]?.jsonPrimitive?.contentOrNull?.trim()
+            ?.toIntOrNull()?.takeIf { it in 1900..2100 }
         val drink = root["drink"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val (windowFrom, windowTo) = DetailsFacts.sane(
             root["drink_from"]?.jsonPrimitive?.contentOrNull?.trim()?.toIntOrNull()
@@ -997,8 +1077,13 @@ class AiClient(
             notes = if (usable) notes else "",
             tags = if (usable) tags else emptyList(),
             sources = if (usable && notes.isNotBlank()) cited.ifEmpty { known.take(2) } else emptyList(),
-            caveat = caveat,
+            caveat = caveat.ifBlank {
+                fromVintage?.let {
+                    "The technical sheet is the $it vintage, not this bottle's."
+                }.orEmpty()
+            },
             alcohol = alcohol,
+            fromVintage = fromVintage,
             drinkFrom = if (describesThisWine) windowFrom else null,
             drinkTo = if (describesThisWine) windowTo else null,
             country = if (describesThisWine) country else "",

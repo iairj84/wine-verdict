@@ -16,18 +16,21 @@ Gemini or Groq — with your own key.
 
 - **Scan a label** — photo → a vision model reads producer, name, vintage, region, grapes,
   style, ABV, drinking window and sommelier-style reference notes. Everything is shown for review
-  before it is saved. For the one bottle the photo is about the app also reads the web — the same lookup the bottle page
-  runs — because a front label prints no ABV and carries no tasting notes: the published ABV
-  joins the alcohol gate (a figure the label printed always wins), and the published note, its
-  pages and its drinking window are shown under **From the web**, with the lookup's own sentence
-  when no page described the bottling. Where neither the label nor the pages print a number, the
-  verdict uses what the wine almost always is — a Napa red at 13.8–14.5%, a still table wine as
-  dry — and every such line says *usually*, because no front label prints an ABV, a sugar figure
-  or a tasting word: the card no longer grades those absences. The place gate reads the narrower
-  place the note names (Carneros under Napa Valley), not only the county on the glass. **Review
-  and add to cellar** carries the whole answer onto
-  the record — the note with its pages, its flavour words and its checked date, the ABV, the
-  drinking window, the place and the grapes — filling only what the label left blank, so the
+  before it is saved. For the one bottle the photo is about, the app also reads the web — the
+  same lookup the bottle page runs — because a front label prints no ABV and carries no tasting
+  notes: the published ABV joins the alcohol gate (a figure the label printed always wins). When
+  the vintage on the label has no pages of its own, the lookup asks again without the year and
+  takes the stable facts — ABV, place, grapes — from a neighbouring vintage's technical sheet,
+  saying which year it read and never taking that year's note. The published note, its pages and
+  its drinking window are shown under **From the web**, with the lookup's own sentence when no
+  page described the bottling. Where neither the label nor the pages print a number, the verdict
+  uses what the wine almost always is — a Napa red at 13.8–14.5%, a still table wine as dry — and
+  every such line says *usually*, because no front label prints an ABV, a sugar figure or a
+  tasting word: the card no longer grades those absences. The place gate reads the narrower place
+  the note names (Carneros under Napa Valley), not only the county on the glass. **Review and add
+  to cellar** carries the whole answer onto the record — the note with its pages, its flavour
+  words and its checked date, the ABV, the drinking window, the place and the grapes — filling
+  only what the label left blank, so the
   bottle's own page shows the lookup's result instead of paying for the same search again. A shelf
   or a list is not looked up bottle by bottle — nine wines are nine searches — so the card there
   stays the model's reading plus your own gates. Saving

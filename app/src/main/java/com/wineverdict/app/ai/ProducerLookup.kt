@@ -23,6 +23,21 @@ internal object ProducerLookup {
     }.joinToString(" ")
 
     /**
+     * The same bottling with the year left out, for the second pass on a wine whose own year has
+     * no pages.
+     *
+     * A tech sheet is written per vintage, and the newest is often the one that is not published
+     * yet while the two before it are: the 2020 Artesa Tempranillo had no page of its own, and its
+     * 2016 and 2017 sheets printed the ABV, the place and the grapes. Dropping the year is what
+     * surfaces them; the answer still has to say which year it read, and its note is never taken.
+     */
+    fun nearQuery(wine: Wine): String = buildList {
+        if (wine.producer.isNotBlank()) add(wine.producer)
+        if (wine.name.isNotBlank()) add(wine.name)
+        add("tech sheet")
+    }.joinToString(" ")
+
+    /**
      * How strongly a URL looks like the producer's own page: the count of its long words the
      * host carries, so domaine-serene.com scores for "Domaine Serene" and a shop scores nothing.
      * Short words ("du", "de", "la") are ignored — they match everywhere and prove nothing.

@@ -32,6 +32,21 @@ object ScanWeb {
         return wine.withDetails(found, DetailsBackfill.acceptable(found.alcohol), now)
     }
 
+    /**
+     * The ABV line, and which year it came from when that is not this bottle's.
+     *
+     * A 2020 label with no pages of its own is judged on the 2017 tech sheet's figure, and the card
+     * has to say so: the number is the bottle's, the sheet it was read from is not. When the pages
+     * described the vintage in the hand, the line says the smaller thing it can prove.
+     */
+    fun abvLine(found: SourcedNotes?): String? {
+        val abv = found?.alcohol ?: return null
+        val printed = String.format(java.util.Locale.US, "%.1f", abv)
+        return found.fromVintage
+            ?.let { "ABV $printed% — the $it tech sheet, not this label." }
+            ?: "ABV $printed% — read from a published page, not the label."
+    }
+
     /** "From the web · cellartracker.com", or blank when the answer cited no page. */
     fun sourceLine(found: SourcedNotes?): String {
         val sources = found?.sources.orEmpty().filter { it.isNotBlank() }

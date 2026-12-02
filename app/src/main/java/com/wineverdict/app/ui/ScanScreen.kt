@@ -166,9 +166,11 @@ private const val HEDGE_DELAY_MS = 8_000L
  *
  * The card is already on screen with its verdict, so this is only how long the "From the web"
  * block waits for its note and ABV before saying it could not get them. One search, four pages
- * and one extraction is the shape of that call; past this, the pages are slow rather than absent.
+ * and one extraction is the shape of that call; a wine whose own year has no pages runs a third,
+ * snippet-only search for a neighbouring vintage's tech sheet, which is why this is a little
+ * longer than two searches' worth. Past it, the pages are slow rather than absent.
  */
-private const val WEB_LOOKUP_MS = 45_000L
+private const val WEB_LOOKUP_MS = 55_000L
 
 private fun abvLabel(value: Double): String =
     String.format(java.util.Locale.US, "%.1f%%", value)
@@ -1935,11 +1937,10 @@ private fun WebNotesCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        web?.alcohol?.let { abv ->
-            Text(
-                "ABV ${abvLabel(abv)} — read from a published page, not the label.",
-                style = MaterialTheme.typography.labelMedium
-            )
+        // The figure, and the year the sheet behind it described: a 2020 bottle with no pages of
+        // its own is judged on the 2017 tech sheet, and the card never hides which one.
+        ScanWeb.abvLine(web)?.let { line ->
+            Text(line, style = MaterialTheme.typography.labelMedium)
         }
         ScanWeb.windowLine(web)?.let { line ->
             Text(
