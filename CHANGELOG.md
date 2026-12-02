@@ -3,6 +3,21 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.84: a tasting note no longer ends the lookup before the ABV is looked for
+
+1.2.83 could read the 2017 sheet's figure, and the 2020 Artesa card still showed no ABV — this
+time with a good tasting note above it. The note was the reason. The producer pass found the
+winery's description, a note settles the lookup by design, and the lookup returned before the
+figure was looked for on any of the pages it had already read, let alone on the year-less pass.
+The page that describes a wine and the page that prints its ABV are often different pages.
+
+So a note is now the answer for the prose, not for the whole lookup. The note is kept and the
+number is still looked for — first in the pages already read, then on the year-less pass — and
+the two are joined with the sentence that says which year the figure came from, or silently when
+it is this bottle's own. A tech sheet's extracted text is only about 260 characters, and the
+`400`-character "worth reading" threshold was discarding it as a stub page; a short page is now
+kept when it prints a figure beside a year, which is the one thing the lookup is after.
+
 ### 1.2.83: the sheet's own fonts are followed, so its figure is readable
 
 1.2.82 opened the tech sheet and still left the 2020 Artesa without an ABV, and the card said

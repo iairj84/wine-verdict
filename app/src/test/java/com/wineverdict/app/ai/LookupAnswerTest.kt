@@ -161,6 +161,85 @@ class LookupAnswerTest {
         assertEquals(null, withFigure(miss(), figure).alcohol)
     }
 
+    /** The winery's paragraph and the sheet's figure are two pages, and the card wants both. */
+    @Test
+    fun aNoteWithoutAFigureTakesTheSheetsFigure() {
+        val note = SourcedNotes(
+            notes = "Intense varietal character, boysenberry and plum.",
+            tags = listOf("plum"),
+            sources = listOf("https://www.artesawinery.com/tempranillo")
+        )
+        val figure = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = listOf("https://www.artesawinery.com/17TempTechSheet.pdf"),
+            caveat = "The technical sheet is the 2017 vintage, not this bottle's.",
+            alcohol = 14.1,
+            fromVintage = 2017
+        )
+        val joined = withNearFigure(note, figure)
+        assertEquals(note.notes, joined.notes)
+        assertEquals(14.1, joined.alcohol!!, 0.001)
+        assertEquals(2017, joined.fromVintage)
+        assertEquals(figure.caveat, joined.caveat)
+    }
+
+    /** This bottle's own figure joins quietly and leaves the note's own sentence alone. */
+    @Test
+    fun anOwnYearFigureKeepsTheNotesCaveat() {
+        val note = SourcedNotes(
+            notes = "Plum and leather.",
+            tags = emptyList(),
+            sources = emptyList(),
+            caveat = "A thin source."
+        )
+        val figure = SourcedNotes(notes = "", tags = emptyList(), sources = emptyList(), alcohol = 13.9)
+        val joined = withNearFigure(note, figure)
+        assertEquals(13.9, joined.alcohol!!, 0.001)
+        assertEquals(null, joined.fromVintage)
+        assertEquals("A thin source.", joined.caveat)
+    }
+
+    /** A note that already carries its own figure keeps it. */
+    @Test
+    fun aNoteWithItsOwnFigureKeepsIt() {
+        val note = SourcedNotes(
+            notes = "Plum.",
+            tags = emptyList(),
+            sources = emptyList(),
+            alcohol = 13.5
+        )
+        val figure = SourcedNotes(notes = "", tags = emptyList(), sources = emptyList(), alcohol = 14.1, fromVintage = 2017)
+        assertEquals(13.5, withNearFigure(note, figure).alcohol!!, 0.001)
+    }
+
+    /** No figure anywhere leaves the note exactly as the model wrote it. */
+    @Test
+    fun aNoteWithNoFigureAnywhereIsLeftAlone() {
+        val note = SourcedNotes(notes = "Plum.", tags = emptyList(), sources = emptyList(), caveat = "A thin source.")
+        assertEquals(note, withNearFigure(note, null))
+    }
+
+    /** A tech sheet's text is short and dense: dropping it for length loses the figure. */
+    @Test
+    fun aShortSheetThatPrintsAFigureIsKept() {
+        val sheet = "2017 Tempranillo Technical Data ALC: 14.1% by vol."
+        assertTrue(sheet.length < 400)
+        assertTrue(usableBody(sheet, 2020))
+    }
+
+    /** A short page with nothing in it is still not evidence. */
+    @Test
+    fun aShortPageWithNoFigureIsDropped() {
+        assertFalse(usableBody("Home | About | Shop", 2020))
+    }
+
+    /** Prose of reading length needs no figure to be kept. */
+    @Test
+    fun aLongPageIsKeptWhateverItPrints() {
+        assertTrue(usableBody("The wine smells of plum. ".repeat(30), 2020))
+    }
+
     /** A failure is not an answer and is never kept. */
     @Test
     fun aFailureIsNotKept() = runBlocking {

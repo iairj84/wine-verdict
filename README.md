@@ -26,7 +26,10 @@ Gemini or Groq — with your own key.
   the PDF while the snippet is the vineyard paragraph — so the ABV does not depend on the model
   agreeing to look at another vintage. The sheet's own fonts are followed, so a figure split
   across subset fonts — the way nearly every published sheet writes it — is read whole rather
-  than as `14. 1`. The published note, its pages and
+  than as `14. 1`. A tasting note does not end the lookup: the number is still looked for on the
+  pages already read and on the year-less pass, because the page that describes a wine is often
+  not the page that prints its ABV, and a short sheet that prints a figure is kept rather than
+  discarded as a stub. The published note, its pages and
   its drinking window are shown under **From the web**. When no page described the bottling, the
   sentence there is the app's — the other vintage the facts came from, the years the search named
   without a readable figure — so rescanning a bottle shows the same card, and **Look up again**

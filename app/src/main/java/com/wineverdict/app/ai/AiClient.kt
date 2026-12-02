@@ -147,6 +147,44 @@ internal fun missLine(wine: Wine, hits: List<WebLookup.Hit>): String {
  * app's miss line. In every case the model's sentence about the search is dropped: it is the
  * thing that changed between two scans of the same bottle.
  */
+/**
+ * A pass's answer, with the pages it read.
+ *
+ * The bodies are kept because the figure is read from them: a note says what the wine tastes
+ * like and often says nothing about the number, and the number is what the gate needs.
+ */
+internal class Passed(
+    val answer: SourcedNotes,
+    val hits: List<WebLookup.Hit>,
+    val bodies: List<Pair<WebLookup.Hit, String>>
+)
+
+/**
+ * A note from one pass, the figure from another.
+ *
+ * A page that describes the wine and a sheet that prints its ABV are often different pages, and
+ * the lookup used to stop at the first one — which is how a card showed a good paragraph from the
+ * winery with "ABV unknown" underneath it. The note stays; the figure joins it with the sentence
+ * that says which year it came from, or silently when it is this bottle's own.
+ */
+internal fun withNearFigure(note: SourcedNotes, figure: SourcedNotes?): SourcedNotes {
+    if (figure?.alcohol == null || note.alcohol != null) return note
+    val caveat = if (figure.fromVintage != null) figure.caveat else note.caveat
+    return note.copy(alcohol = figure.alcohol, fromVintage = figure.fromVintage, caveat = caveat)
+}
+
+/**
+ * Whether a page's text is worth keeping as evidence.
+ *
+ * A page is normally kept when it has something to read — four hundred characters of prose. But
+ * a tech sheet's extracted text is short and dense: the 2017 Artesa sheet is about 260 characters
+ * and every one of them counts, because the figure is in there. Dropping it for being short is
+ * how the number stayed missing after the sheet was read correctly. So a short page stays when it
+ * prints a figure beside a year, which is the one thing the lookup is looking for.
+ */
+internal fun usableBody(text: String, vintage: Int?): Boolean =
+    text.length >= 400 || NearVintage.printedIn(text, vintage) != null
+
 /** The figure a page printed, joined to an answer the model gave without one. */
 internal fun withFigure(answer: SourcedNotes, figure: SourcedNotes?): SourcedNotes {
     if (figure?.alcohol == null || answer.alcohol != null) return answer
@@ -367,12 +405,22 @@ class AiClient(
     private suspend fun lookupNotes(wine: Wine): SourcedNotes {
         val searched = mutableListOf<WebLookup.Hit>()
         val producer = producerNotes(wine, searched)
-        // A note is the answer. A clear no is not the end of the lookup any more: the usual reason
-        // for one is that the only pages are technical sheets for other vintages of this same
-        // cuvee, and those are exactly what the year-less pass reads. 1.2.80 stopped on the refusal
-        // instead, so the 2020 Artesa card still said "only technical sheets for the 2016 and 2017
-        // vintages" with no ABV while those sheets printed it.
-        if (producer?.notes?.isNotBlank() == true) return producer
+        // A note is the answer for the prose, not for the whole lookup. The page that describes
+        // the wine is often not the page that prints its figure — the 2020 Artesa's note came
+        // from the winery while its ABV sat in the 2017 sheet — and returning at the first note
+        // is how the card showed a good paragraph with "ABV unknown" underneath it. So the note
+        // is kept and the number is still looked for: on the pages already read, then on the
+        // year-less pass.
+        producer?.let { pass ->
+            val filled = filledFrom(wine, pass)
+            if (filled.notes.isNotBlank()) {
+                if (filled.alcohol != null) return cardAnswer(wine, filled, searched)
+                nearVintageNotes(wine, pass.hits, searched)?.let { figure ->
+                    return cardAnswer(wine, withNearFigure(filled, figure), searched)
+                }
+                return cardAnswer(wine, filled, searched)
+            }
+        }
         val query = notesQuery(wine)
         val found = web.search(query)
         searched += found
@@ -383,7 +431,13 @@ class AiClient(
             general,
             NearVintage.printed(wine, found, bodies.associate { it.first.url to it.second })
         )
-        if (general.notes.isNotBlank()) return general
+        if (asked.notes.isNotBlank()) {
+            if (asked.alcohol != null) return cardAnswer(wine, asked, searched)
+            nearVintageNotes(wine, found, searched)?.let { figure ->
+                return cardAnswer(wine, withNearFigure(asked, figure), searched)
+            }
+            return cardAnswer(wine, asked, searched)
+        }
         // The year on the label has no pages, but a neighbouring vintage of the same cuvée
         // usually does: a tech sheet prints the ABV, the place and the grapes, and none of those
         // moves between years the way the flavour does. Asked before the producer's site because
@@ -394,12 +448,23 @@ class AiClient(
         // the figure, the place — and the app's own sentence where they gave nothing, because the
         // general answer's sentence about the search is what changed between two scans.
         if (general.settles) return cardAnswer(wine, asked, searched)
-        producer?.takeIf { it.settles }?.let { return cardAnswer(wine, it, searched) }
+        producer?.answer?.takeIf { it.settles }?.let { return cardAnswer(wine, it, searched) }
         // The pages named the bottle and still described nothing: the producer's own site is the
         // last place left, and it is asked rather than giving up on a bottle the web does know.
         if (!PageChoice.namesAny(found, wine)) return cardAnswer(wine, asked, searched)
         return cardAnswer(wine, producerSiteNotes(wine, searched) ?: asked, searched)
     }
+
+    /** A pass's answer with any figure its own pages printed joined to it. */
+    private fun filledFrom(wine: Wine, pass: Passed): SourcedNotes =
+        withFigure(
+            pass.answer,
+            NearVintage.printed(
+                wine,
+                pass.hits,
+                pass.bodies.associate { it.first.url to it.second }
+            )
+        )
 
     /**
      * The producer's own page, or null when no producer page yielded a note.
@@ -417,7 +482,7 @@ class AiClient(
     private suspend fun producerNotes(
         wine: Wine,
         searched: MutableList<WebLookup.Hit>? = null
-    ): SourcedNotes? {
+    ): Passed? {
         if (wine.producer.isBlank()) return null
         try {
             val query = ProducerLookup.query(wine)
@@ -425,7 +490,8 @@ class AiClient(
             searched?.addAll(hits)
             if (hits.isEmpty()) return null
             val ordered = hits.sortedByDescending { ProducerLookup.hostScore(it.url, wine.producer) }
-            return extractNotes(wine, query, ordered).takeIf { it.settles }
+            val (answer, bodies) = extractNotesWithEvidence(wine, query, ordered)
+            return answer.takeIf { it.settles }?.let { Passed(it, ordered, bodies) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: AiException) {
@@ -535,7 +601,7 @@ class AiClient(
                 val text = withTimeoutOrNull(10_000) {
                     runCatching { web.pageText(hit.url, 6000) }.getOrNull()
                 }.orEmpty()
-                if (text.length < 400) null else hit to text
+                if (!usableBody(text, wine.vintage)) null else hit to text
             }
     }
 
@@ -604,7 +670,7 @@ class AiClient(
                 .take(6)
                 .mapNotNull { hit ->
                     val text = runCatching { web.pageText(hit.url, 4000) }.getOrNull().orEmpty()
-                    if (text.length < 400) null else hit to text
+                    if (!usableBody(text, wine.vintage)) null else hit to text
                 }
                 .take(pages)
         }
