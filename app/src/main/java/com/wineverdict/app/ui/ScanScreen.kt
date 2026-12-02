@@ -63,6 +63,7 @@ import com.wineverdict.app.ai.ScanParsing
 import com.wineverdict.app.ai.ScannedLabel
 import com.wineverdict.app.ai.Scene
 import com.wineverdict.app.ai.SceneScan
+import com.wineverdict.app.ai.SourcedNotes
 import com.wineverdict.app.ai.Thinking
 import com.wineverdict.app.ai.digest
 import com.wineverdict.app.ai.withFinePrint
@@ -74,6 +75,7 @@ import com.wineverdict.app.data.priorFor
 import com.wineverdict.app.data.ListIdentity
 import com.wineverdict.app.data.ListPicks
 import com.wineverdict.app.data.Reminders
+import com.wineverdict.app.data.ScanWeb
 import com.wineverdict.app.data.Scored
 import com.wineverdict.app.data.Service
 import com.wineverdict.app.data.assertUniformUnit
@@ -158,6 +160,15 @@ private const val ADVICE_DEADLINE_MS = 130_000L
 // cheaper than waiting out the first provider's full timeout.
 private const val HEDGE_DELAY_MS = 8_000L
 
+/**
+ * How long a bottle's web lookup may take.
+ *
+ * The card is already on screen with its verdict, so this is only how long the "From the web"
+ * block waits for its note and ABV before saying it could not get them. One search, four pages
+ * and one extraction is the shape of that call; past this, the pages are slow rather than absent.
+ */
+private const val WEB_LOOKUP_MS = 45_000L
+
 private fun abvLabel(value: Double): String =
     String.format(java.util.Locale.US, "%.1f%%", value)
 
@@ -235,6 +246,45 @@ fun ScanScreen(onReview: () -> Unit) {
             !Reminders.canNotify(context)
         ) {
             askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // The lookup that follows a single-bottle read.
+    //
+    // A front label prints no ABV and carries no tasting notes, so a shop scan could only answer
+    // "ABV unknown — check the label" and describe the wine from the model's general knowledge.
+    // The same lookup the bottle page runs answers both, once, for the one bottle this photo is
+    // about. A shelf of nine is nine searches, which is not what one photo should cost.
+    var webFacts by remember { mutableStateOf<SourcedNotes?>(null) }
+    var webLooking by remember { mutableStateOf(false) }
+    var webProblem by remember { mutableStateOf("") }
+    var webTry by remember { mutableStateOf(0) }
+    val inHand = scan
+        ?.takeIf { it.scene == Scene.BOTTLE }
+        ?.bottles?.singleOrNull { it.usable }
+        ?.wine
+        ?.takeIf { it.producer.isNotBlank() || it.name.isNotBlank() }
+    LaunchedEffect(inHand?.title, inHand?.vintage, webTry) {
+        val bottle = inHand
+        if (bottle == null) {
+            webFacts = null
+            webProblem = ""
+            webLooking = false
+            return@LaunchedEffect
+        }
+        webFacts = null
+        webProblem = ""
+        webLooking = true
+        try {
+            val found = withTimeoutOrNull(WEB_LOOKUP_MS) { AppGraph.ai.sourcedNotes(bottle) }
+            if (found == null) {
+                webProblem = "The web lookup did not finish in ${WEB_LOOKUP_MS / 1000} seconds."
+            } else {
+                webFacts = found
+            }
+        } catch (e: Exception) {
+            webProblem = e.message ?: "The web lookup failed."
+        } finally {
+            webLooking = false
         }
     }
     LaunchedEffect(loading) {
@@ -1613,15 +1663,23 @@ val idWine = remember(result) { result.bottles.associate { it.wine.id to it.wine
                     if (result.scene == Scene.BOTTLE) {
                         LabelResult(
                             result = bottle,
+                            web = webFacts,
+                            webLooking = webLooking,
+                            webProblem = webProblem,
+                            onLookUp = { webTry += 1 },
                             reReading = reReading,
                             onReRead = { reRead() },
                             onReview = {
                                 // The bottle reaches the cellar through the editor, so the photo is
                                 // saved and named on the draft before the screen changes: the
-                                // record must not arrive pointing at a picture nobody wrote.
+                                // record must not arrive pointing at a picture nobody wrote. The
+                                // published ABV goes with it when the label printed none — the
+                                // record should not lose the one number the lookup found.
                                 scope.launch {
                                     val photo = keepLabelPhoto(bottle.wine.id)
-                                    ScanHandoff.put(bottle.wine.copy(photo = photo))
+                                    ScanHandoff.put(
+                                        ScanWeb.withPublished(bottle.wine, webFacts).copy(photo = photo)
+                                    )
                                     onReview()
                                 }
                             }
@@ -1680,6 +1738,10 @@ val idWine = remember(result) { result.bottles.associate { it.wine.id to it.wine
 @Composable
 private fun LabelResult(
     result: ScannedLabel,
+    web: SourcedNotes?,
+    webLooking: Boolean,
+    webProblem: String,
+    onLookUp: () -> Unit,
     reReading: Boolean,
     onReRead: () -> Unit,
     onReview: () -> Unit
@@ -1713,11 +1775,16 @@ private fun LabelResult(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            // A published ABV turns "the ceiling cannot be checked" into a real pass or a real
+            // fail; the label's own figure always wins over the page's.
+            val wine = remember(result.wine, web?.alcohol) { ScanWeb.withPublished(result.wine, web) }
             // The same verdict a shelf card gets: a bottle in your hand is the usual shop moment.
-            VerdictBlock(result.wine, restaurant = false, why = result.fitReason)
-            if (result.wine.hasSourcedWindow && result.wine.drinkWindowLabel != "unknown") {
-                LabeledValue("Drinking window", result.wine.drinkWindowLabel)
+            VerdictBlock(wine, restaurant = false, why = result.fitReason)
+            if (wine.hasSourcedWindow && wine.drinkWindowLabel != "unknown") {
+                LabeledValue("Drinking window", wine.drinkWindowLabel)
             }
+            // The one thing the label cannot give: what the pages say, and the ABV among them.
+            WebNotesCard(web = web, looking = webLooking, problem = webProblem, onLookUp = onLookUp)
             val price = result.priceEstimate ?: result.wine.price
             if (price != null) {
                 LabeledValue(
@@ -1763,7 +1830,7 @@ private fun LabelResult(
                     )
                 }
                 Text(
-                    ScanNextStep.line(result.wine, AppGraph.palate.rules),
+                    ScanNextStep.line(wine, AppGraph.palate.rules),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1789,6 +1856,84 @@ private fun LabelResult(
  * action disappears once the wine is on record and says which kind of record it is — stock, or a
  * wine kept without any.
  */
+/**
+ * What the pages say about the bottle in the hand.
+ *
+ * A front label prints the producer, the variety and sometimes the place. It never prints the ABV
+ * — that is the back label — and it carries no tasting notes, which is why a shop scan could only
+ * answer "ABV unknown — check the label" and describe the wine from general knowledge. The lookup
+ * the bottle page already runs answers both, and a bottle in a shop is the moment it is worth
+ * paying for. Its answer is shown here and not written to a record the user has not saved.
+ */
+@Composable
+private fun WebNotesCard(
+    web: SourcedNotes?,
+    looking: Boolean,
+    problem: String,
+    onLookUp: () -> Unit
+) {
+    SectionCard("From the web") {
+        if (looking) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(Modifier.height(16.dp))
+                Text(
+                    "Looking up the ABV and published tasting notes…",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            return@SectionCard
+        }
+        val notes = web?.notes.orEmpty()
+        if (notes.isNotBlank()) {
+            Text(notes, style = MaterialTheme.typography.bodyMedium)
+            val source = ScanWeb.sourceLine(web)
+            if (source.isNotBlank()) {
+                Text(
+                    source,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (web?.caveat?.isNotBlank() == true) {
+                Text(
+                    web.caveat,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            // A miss says why, in the lookup's own words, rather than leaving an empty box.
+            Text(
+                web?.caveat?.takeIf { it.isNotBlank() }
+                    ?: problem.takeIf { it.isNotBlank() }
+                    ?: "No published page described this bottling, so nothing was added.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        web?.alcohol?.let { abv ->
+            Text(
+                "ABV ${abvLabel(abv)} — read from a published page, not the label.",
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+        ScanWeb.windowLine(web)?.let { line ->
+            Text(
+                line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        // A miss is worth one more ask — pages come and go — and the card is not hidden for it.
+        if (web == null || notes.isBlank()) {
+            TextButton(onClick = onLookUp) { Text("Look up again") }
+        }
+    }
+}
+
 @Composable
 private fun KeepLine(wine: Wine, shop: Boolean) {
     val cellar by AppGraph.cellar.data.collectAsStateWithLifecycle()

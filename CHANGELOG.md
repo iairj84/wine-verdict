@@ -3,6 +3,26 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.77: a bottle in a shop is looked up, not just read
+
+A photo of one bottle now runs the same web lookup the bottle page runs, because the front label it
+was read from cannot answer the two questions a shop raises: it prints no ABV (that is the back
+label) and it carries no tasting notes at all. The card used to answer "ABV unknown — check the
+label" and describe the wine from the model's general knowledge, with the gates unable to check the
+alcohol ceiling and the "To be sure" box asking for the number the user could not read indoors.
+
+**From the web** sits under the verdict with the published note, the pages it came from, the
+lookup's caveat, the ABV a page printed and the drinking window the pages gave. The published ABV
+now feeds the alcohol gate, so a bottle with no printed figure is judged on the number the winery
+published instead of being listed as unknowable — and the label's own figure still wins when it
+printed one (`ScanWeb.withPublished`). The ABV travels into the cellar with the bottle on **Review
+and add**; the tasting note does not, because that is a record the user has not saved yet and the
+bottle page's own **Look up tasting notes** is where it is kept with its sources.
+
+It is one lookup for one bottle: a shelf or a list of nine is nine searches, which a single photo
+should not cost. A lookup that finds nothing says so in its own words, and the card offers **Look up
+again** rather than hiding the block.
+
 ### 1.2.76: a caveat that disowns its note takes the note with it
 
 **1.2.75 got the pages right and saved the wrong thing.** The 2023 Viognier's lookup returned "This

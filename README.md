@@ -16,7 +16,13 @@ Gemini or Groq — with your own key.
 
 - **Scan a label** — photo → a vision model reads producer, name, vintage, region, grapes,
   style, ABV, drinking window, sommelier-style reference notes and, when the model offers one, a
-  1–5 match against your taste profile. Everything is shown for review before it is saved. Saving
+  1–5 match against your taste profile. Everything is shown for review before it is saved. For
+  the one bottle the photo is about the app also reads the web — the same lookup the bottle page
+  runs — because a front label prints no ABV and carries no tasting notes: the published ABV
+  joins the alcohol gate (a figure the label printed always wins), and the published note, its
+  pages and its drinking window are shown under **From the web**, with the lookup's own sentence
+  when no page described the bottling. A shelf or a list is not looked up bottle by bottle — nine
+  wines are nine searches — so the card there stays the model's reading plus your own gates. Saving
   it also asks once *why* the bottle tastes the way it does: cause-and-effect reasons tagged with
   the confidence behind each (plain when high, "Typically" when it is reasoning from the region,
   hidden when it is guessing), a tasting profile, a drinking window, pairings and a line for you.
