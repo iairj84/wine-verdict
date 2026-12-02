@@ -29,7 +29,10 @@ Gemini or Groq — with your own key.
   than as `14. 1`. A tasting note does not end the lookup: the number is still looked for on the
   pages already read and on the year-less pass, because the page that describes a wine is often
   not the page that prints its ABV, and a short sheet that prints a figure is kept rather than
-  discarded as a stub. The published note, its pages and
+  discarded as a stub. **Review and add to cellar** opens the editor over the card, and backing
+  out of it returns to the same scan — the card, its photograph and the lookup's answer are kept
+  for the trip, so a bottle that only needed checking does not have to be photographed again.
+  The published note, its pages and
   its drinking window are shown under **From the web**. When no page described the bottling, the
   sentence there is the app's — the other vintage the facts came from, the years the search named
   without a readable figure — so rescanning a bottle shows the same card, and **Look up again**

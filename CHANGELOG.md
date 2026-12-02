@@ -3,6 +3,17 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.85: the scan is still there when you come back from the editor
+
+Tapping **Review and add to cellar** and then backing out to check the bottle against the card
+returned to an empty camera: the scan, its photograph and the lookup's answer lived only in the
+screen's own memory, and opening the editor disposes the screen. Checking a bottle is a round trip,
+so the card now outlives the screen. It is kept in one screen's memory — nothing is written to
+storage, and the record still reaches the cellar only through the editor — and it survives until
+another scan replaces it. A restored card keeps the answer it already had: it is not looked up
+again on the way back, because that would blank it for a second and could word the answer
+differently. **Look up again** is still the refresh.
+
 ### 1.2.84: a tasting note no longer ends the lookup before the ABV is looked for
 
 1.2.83 could read the 2017 sheet's figure, and the 2020 Artesa card still showed no ABV — this

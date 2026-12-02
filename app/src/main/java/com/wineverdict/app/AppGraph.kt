@@ -1,8 +1,11 @@
 package com.wineverdict.app
 
 import android.content.Context
+import android.net.Uri
 import com.wineverdict.app.ai.AiClient
 import com.wineverdict.app.ai.PictureGate
+import com.wineverdict.app.ai.SceneScan
+import com.wineverdict.app.ai.SourcedNotes
 import com.wineverdict.app.data.AndroidAddressFinder
 import com.wineverdict.app.data.CellarRepository
 import com.wineverdict.app.data.ChatRepository
@@ -231,4 +234,22 @@ object ScanHandoff {
         draft = null
         return current
     }
+}
+
+/**
+ * What the scan screen is showing, kept while the reader steps away from it.
+ *
+ * "Review and add to cellar" opens the editor over the scan, and the scan lived only in the
+ * screen's own memory — so pressing back to check the bottle against the card returned to an empty
+ * camera, and the photo had to be taken and read all over again. Verifying a bottle is a round
+ * trip, so the card, its photograph and the lookup's answer outlive the screen that drew them,
+ * until another scan replaces them. Nothing is written to storage: this is one screen's memory,
+ * and the record still reaches the cellar only through the editor.
+ */
+object ScanSession {
+    var scan: SceneScan? = null
+    var imageUri: Uri? = null
+    var webFacts: SourcedNotes? = null
+    var webProblem: String = ""
+    var keptListId: String? = null
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.wineverdict.app.AppGraph
 import com.wineverdict.app.BuildConfig
 import com.wineverdict.app.ScanHandoff
+import com.wineverdict.app.ScanSession
 import com.wineverdict.app.ai.AiException
 import com.wineverdict.app.ai.AiJob
 import com.wineverdict.app.ai.ListAdvice
@@ -187,13 +188,16 @@ fun ScanScreen(onReview: () -> Unit) {
     val providerName = AppGraph.settings.configuredProviders.firstOrNull()?.label
         ?: "your provider"
 
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    // The card, its photograph and the lookup's answer survive a trip to the editor: opening
+    // "Review and add to cellar" and pressing back used to return to an empty camera, so a bottle
+    // the reader only wanted to check had to be photographed and read again.
+    var imageUri by remember { mutableStateOf(ScanSession.imageUri) }
     // The kept menu for the page being read, so a wine the user actually orders can be marked on it.
-    var keptListId by remember { mutableStateOf<String?>(null) }
+    var keptListId by remember { mutableStateOf(ScanSession.keptListId) }
     var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var scan by remember { mutableStateOf<SceneScan?>(null) }
+    var scan by remember { mutableStateOf(ScanSession.scan) }
     // What the last scan did: in memory only, for the debug panel below the cards.
     var debugTrace by remember { mutableStateOf<ScanTrace?>(null) }
     var reReading by remember { mutableStateOf(false) }
@@ -257,10 +261,22 @@ fun ScanScreen(onReview: () -> Unit) {
     // "ABV unknown — check the label" and describe the wine from the model's general knowledge.
     // The same lookup the bottle page runs answers both, once, for the one bottle this photo is
     // about. A shelf of nine is nine searches, which is not what one photo should cost.
-    var webFacts by remember { mutableStateOf<SourcedNotes?>(null) }
+    var webFacts by remember { mutableStateOf(ScanSession.webFacts) }
     var webLooking by remember { mutableStateOf(false) }
-    var webProblem by remember { mutableStateOf("") }
+    var webProblem by remember { mutableStateOf(ScanSession.webProblem) }
     var webTry by remember { mutableStateOf(0) }
+    // A card restored with its reader was already answered; re-running the lookup would blank it
+    // for a second and could word the answer differently. "Look up again" is the refresh.
+    var restored by remember { mutableStateOf(ScanSession.scan != null) }
+    // What the screen is showing is one screen's memory, written back as it changes so the
+    // editor can be opened over it and backed out of without losing the bottle.
+    LaunchedEffect(scan, imageUri, webFacts, webProblem, keptListId) {
+        ScanSession.scan = scan
+        ScanSession.imageUri = imageUri
+        ScanSession.webFacts = webFacts
+        ScanSession.webProblem = webProblem
+        ScanSession.keptListId = keptListId
+    }
     // "Look up again" is the only thing that pays for a second search: a rescan reuses the
     // lookup the first scan kept, so the same bottle cannot come back with a different answer.
     var webRefresh by remember { mutableStateOf(false) }
@@ -270,6 +286,10 @@ fun ScanScreen(onReview: () -> Unit) {
         ?.wine
         ?.takeIf { it.producer.isNotBlank() || it.name.isNotBlank() }
     LaunchedEffect(inHand?.title, inHand?.vintage, webTry) {
+        if (restored) {
+            restored = false
+            return@LaunchedEffect
+        }
         val bottle = inHand
         if (bottle == null) {
             webFacts = null
