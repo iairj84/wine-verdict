@@ -1673,12 +1673,13 @@ val idWine = remember(result) { result.bottles.associate { it.wine.id to it.wine
                                 // The bottle reaches the cellar through the editor, so the photo is
                                 // saved and named on the draft before the screen changes: the
                                 // record must not arrive pointing at a picture nobody wrote. The
-                                // published ABV goes with it when the label printed none — the
-                                // record should not lose the one number the lookup found.
+                                // lookup's whole answer goes with it — note, pages, flavour words,
+                                // ABV, window, place, grapes — because the bottle's own page must
+                                // not pay for the same lookup twice.
                                 scope.launch {
                                     val photo = keepLabelPhoto(bottle.wine.id)
                                     ScanHandoff.put(
-                                        ScanWeb.withPublished(bottle.wine, webFacts).copy(photo = photo)
+                                        ScanWeb.withFound(bottle.wine, webFacts).copy(photo = photo)
                                     )
                                     onReview()
                                 }
@@ -1775,9 +1776,10 @@ private fun LabelResult(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            // A published ABV turns "the ceiling cannot be checked" into a real pass or a real
-            // fail; the label's own figure always wins over the page's.
-            val wine = remember(result.wine, web?.alcohol) { ScanWeb.withPublished(result.wine, web) }
+            // The lookup's answer fills the label's blanks — ABV, window, place, grapes — so a
+            // published ABV turns "the ceiling cannot be checked" into a real pass or a real fail;
+            // the label's own facts always win over the page's.
+            val wine = remember(result.wine, web) { ScanWeb.withFound(result.wine, web) }
             // The same verdict a shelf card gets: a bottle in your hand is the usual shop moment.
             VerdictBlock(wine, restaurant = false, why = result.fitReason)
             if (wine.hasSourcedWindow && wine.drinkWindowLabel != "unknown") {
@@ -1862,8 +1864,9 @@ private fun LabelResult(
  * A front label prints the producer, the variety and sometimes the place. It never prints the ABV
  * — that is the back label — and it carries no tasting notes, which is why a shop scan could only
  * answer "ABV unknown — check the label" and describe the wine from general knowledge. The lookup
- * the bottle page already runs answers both, and a bottle in a shop is the moment it is worth
- * paying for. Its answer is shown here and not written to a record the user has not saved.
+ * the bottle page already runs answers everything the front label cannot, and a bottle in a
+ * shop is the moment it is worth paying for. Its answer is shown here, and travels with the
+ * draft on Review and add — the bottle page then shows it with no second lookup.
  */
 @Composable
 private fun WebNotesCard(

@@ -3,6 +3,24 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.78: the whole bottle the scan looked up comes with it
+
+1.2.77 read the whole bottle off the web and then kept one number. A shop scan's lookup answers the
+note and the pages it came from, the flavour words, the ABV, the drinking window, the place and the
+grapes — everything the bottle page's **Look up tasting notes** asks for — and **Review and add to
+cellar** carried only the ABV onto the draft. The bottle arrived with a generic scan blurb, no
+sources, no window and an empty place, and the first thing its own page offered was the same lookup
+again, at the same cost.
+
+One rule now decides it, and it is the rule the bottle page already writes with (`Wine.withDetails`,
+through `ScanWeb.withFound`): everything the label left blank is filled from the lookup — the note
+with its pages and flavour words, the ABV, the window with the page that printed it, the country,
+region, appellation and grapes — and everything the label printed is kept, the label's own ABV
+first of all. The check stamps move with it, so the backfill job sees the bottles as answered and
+does not re-ask them, and the figure goes through the same one-decimal range check every other save
+uses rather than a looser one of the scan's own. A lookup that found nothing stamps the check and
+changes nothing else: the scan's own prose stays, and **Look up again** is still there.
+
 ### 1.2.77: a bottle in a shop is looked up, not just read
 
 A photo of one bottle now runs the same web lookup the bottle page runs, because the front label it

@@ -7,29 +7,29 @@ import com.wineverdict.app.model.Wine
  * What a web lookup adds to a bottle still in the hand.
  *
  * A front label prints the producer, the variety and sometimes the place. It does not print the ABV
- * — that is the back label — and it carries no tasting notes at all, so the scan card could only say
- * "ABV unknown — check the label" and describe the wine from the model's general knowledge. The app
- * already knows how to read published pages, and a bottle in a shop is the one moment that lookup is
- * worth paying for.
+ * — that is the back label — and it carries no tasting notes at all, so a shop scan used to read the
+ * whole bottle off the web and then keep only the number. The lookup already answers everything the
+ * bottle page would ask for — the note with its pages, the flavour words, the ABV, the drinking
+ * window, the place and the grapes — so the draft takes all of it, and the bottle's own page never
+ * pays for the same lookup twice.
  *
- * Two rules, and both keep the label's authority: a figure the label printed is never replaced by
- * one a page printed, and a figure the page printed is never passed off as the label's.
+ * Two rules, and both keep the label's authority: a fact the label printed is never replaced by one
+ * a page printed, and a page's number is never passed off as the label's. The figure keeps the one
+ * rule every other save uses ([DetailsBackfill.acceptable]), so the scan cannot store an ABV the
+ * bottle page would refuse.
  */
 object ScanWeb {
 
-    /** Outside this a printed "ABV" is a volume, a lot code or a vintage, not a table wine. */
-    private const val MIN_ABV = 4.0
-    private const val MAX_ABV = 22.0
-
     /**
-     * The wine the card should judge: the label's own ABV wins, and a blank one takes the published
-     * figure when a page stated one. Nothing else on the record moves — the note stays where it is
-     * until the user saves it on the bottle's own page.
+     * The wine the card should judge, and the draft Review hands the editor: the label's own facts
+     * win, and every blank the lookup answered is filled — note, pages, flavour words, ABV,
+     * drinking window, place and grapes — with the stamps that say it was looked up. A miss stamps
+     * the blanks it checked and changes nothing else, so the backfill job knows there is nothing
+     * left to ask, and the bottle page shows the scan's own prose rather than asking again.
      */
-    fun withPublished(wine: Wine, found: SourcedNotes?): Wine {
-        if (wine.alcohol != null) return wine
-        val abv = found?.alcohol?.takeIf { it in MIN_ABV..MAX_ABV } ?: return wine
-        return wine.copy(alcohol = abv)
+    fun withFound(wine: Wine, found: SourcedNotes?, now: Long = System.currentTimeMillis()): Wine {
+        if (found == null) return wine
+        return wine.withDetails(found, DetailsBackfill.acceptable(found.alcohol), now)
     }
 
     /** "From the web · cellartracker.com", or blank when the answer cited no page. */
@@ -41,10 +41,9 @@ object ScanWeb {
     }
 
     /**
-     * The drinking window the pages gave, when they gave one.
-     *
-     * Shown on the card and never written to the record: a window without a source is deliberately
-     * absent everywhere else, and this line is the page's claim, not the app's.
+     * The drinking window the pages gave, when they gave one. Shown on the card beside the
+     * sourced window the draft carries: that one is stamped with its pages, this line is the
+     * page's claim in words.
      */
     fun windowLine(found: SourcedNotes?): String? {
         val from = found?.drinkFrom

@@ -21,8 +21,12 @@ Gemini or Groq — with your own key.
   runs — because a front label prints no ABV and carries no tasting notes: the published ABV
   joins the alcohol gate (a figure the label printed always wins), and the published note, its
   pages and its drinking window are shown under **From the web**, with the lookup's own sentence
-  when no page described the bottling. A shelf or a list is not looked up bottle by bottle — nine
-  wines are nine searches — so the card there stays the model's reading plus your own gates. Saving
+  when no page described the bottling. **Review and add to cellar** carries the whole answer onto
+  the record — the note with its pages, its flavour words and its checked date, the ABV, the
+  drinking window, the place and the grapes — filling only what the label left blank, so the
+  bottle's own page shows the lookup's result instead of paying for the same search again. A shelf
+  or a list is not looked up bottle by bottle — nine wines are nine searches — so the card there
+  stays the model's reading plus your own gates. Saving
   it also asks once *why* the bottle tastes the way it does: cause-and-effect reasons tagged with
   the confidence behind each (plain when high, "Typically" when it is reasoning from the region,
   hidden when it is guessing), a tasting profile, a drinking window, pairings and a line for you.
