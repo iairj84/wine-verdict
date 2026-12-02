@@ -12,8 +12,10 @@ import com.wineverdict.app.model.Wine
  * beside the figure is the year the figure belongs to, and only a result that names this producer
  * and this cuvée is allowed to speak.
  *
- * Nothing is ever attached to the bottle's own vintage. A fact that cannot be tied to a year is not
- * a fact about a sheet, and the card says which year it read or says nothing.
+ * Nothing is ever attached to the bottle's own vintage without being the bottle's own figure: a
+ * sheet of the same year is this bottle's number and needs no caveat, while a neighbouring year's
+ * figure is never passed off as this label's. A fact that cannot be tied to a year is not a fact
+ * about a sheet, and the card says which year it read or says nothing.
  */
 internal object NearVintage {
 
@@ -26,7 +28,9 @@ internal object NearVintage {
      * "100% Tempranillo" and "5% new oak" are numbers about something else.
      */
     private val FIGURES = listOf(
-        Regex("(?i)(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*%\\s*(?:vol(?:ume)?|alc(?:ohol)?|abv)"),
+        Regex(
+            "(?i)(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*%\\s*(?:by\\s*)?(?:vol(?:ume)?|alc(?:ohol)?|abv)"
+        ),
         Regex(
             "(?i)(?:alc(?:ohol)?|abv)\\s*(?:by\\s*vol(?:ume)?)?\\s*[:.]?\\s*" +
                 "(\\d{1,2}(?:[.,]\\d{1,2})?)\\s*%?"
@@ -53,6 +57,9 @@ internal object NearVintage {
      * [pages] is the body text the caller already read for these hits, by URL. A tech sheet's
      * figure sits in the sheet rather than the snippet — the snippet is the vineyard paragraph —
      * so without the page behind it the figure is not there to find.
+     *
+     * The bottle's own year is the best answer of all: a shop page or its own tech sheet that
+     * prints the vintage beside the figure is this bottle's number, and it carries no caveat.
      */
     fun printed(
         wine: Wine,
@@ -68,13 +75,14 @@ internal object NearVintage {
                 pages[hit.url]?.let { append('\n').append(it) }
             }
             val fact = printedIn(text, wine.vintage) ?: continue
+            val own = fact.vintage == wine.vintage
             return SourcedNotes(
                 notes = "",
                 tags = emptyList(),
                 sources = listOf(hit.url),
-                caveat = "The technical sheet is the ${fact.vintage} vintage, not this bottle's.",
+                caveat = if (own) "" else "The technical sheet is the ${fact.vintage} vintage, not this bottle's.",
                 alcohol = fact.alcohol,
-                fromVintage = fact.vintage
+                fromVintage = if (own) null else fact.vintage
             )
         }
         return null
@@ -84,9 +92,10 @@ internal object NearVintage {
      * The figure in one line of result text, with the year printed beside it.
      *
      * A page that lists six vintages must not lend the 2016 figure to 2017, so a year and a figure
-     * are only paired when they are close together ([BESIDE]); the closest pair wins, and the
-     * bottle's own year is never a candidate. No year beside the figure means no fact: an
-     * unattributable number is exactly what this app refuses to print.
+     * are only paired when they are close together ([BESIDE]). This bottle's own year wins when
+     * the page prints it beside the figure — that is the bottle's number, not a neighbour's — and
+     * otherwise the closest year that is not this bottle's owns it. No year beside the figure
+     * means no fact: an unattributable number is exactly what this app refuses to print.
      */
     fun printedIn(text: String, ownVintage: Int?): Printed? {
         val figures = FIGURES
@@ -100,19 +109,17 @@ internal object NearVintage {
             .sortedBy { it.first }
         if (figures.isEmpty()) return null
         val years = YEAR.findAll(text)
-            .mapNotNull { match ->
-                val year = match.value.toInt()
-                if (year == ownVintage) null else year to match.range.first
-            }
+            .mapNotNull { match -> match.value.toIntOrNull()?.let { it to match.range.first } }
             .distinctBy { it.second }
             .toList()
         if (years.isEmpty()) return null
         val beside = figures
             .flatMap { (at, abv) -> years.map { (year, yearAt) -> Triple(kotlin.math.abs(at - yearAt), year, abv) } }
             .filter { it.first <= BESIDE }
-            .minByOrNull { it.first }
-            ?: return null
-        return Printed(beside.second, beside.third)
+        if (beside.isEmpty()) return null
+        val own = ownVintage?.let { mine -> beside.filter { it.second == mine }.minByOrNull { it.first } }
+        val best = own ?: beside.minByOrNull { it.first }!!
+        return Printed(best.second, best.third)
     }
 
     /**

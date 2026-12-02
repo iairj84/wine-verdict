@@ -92,15 +92,20 @@ class NearVintageTest {
         assertEquals("", found.notes)
     }
 
-    /** A sheet for the bottle's own year is not a neighbouring vintage: that figure is not read here. */
+    /**
+     * A result for the bottle's own year is this bottle's figure, with no caveat. 1.2.82 refused
+     * it here, which left a page that printed the bottle's own ABV with nothing to contribute.
+     */
     @Test
-    fun theBottlesOwnYearIsNeverAnotherVintage() {
-        assertNull(
-            NearVintage.printed(
-                artesa,
-                listOf(hit("2020 Tempranillo | Artesa", "Artesa Tempranillo 2020, 14.2% vol."))
-            )
+    fun theBottlesOwnYearIsItsOwnFigure() {
+        val found = NearVintage.printed(
+            artesa,
+            listOf(hit("2020 Tempranillo | Artesa", "Artesa Tempranillo 2020, 14.2% vol."))
         )
+        assertNotNull(found)
+        assertEquals(14.2, found!!.alcohol!!, 0.001)
+        assertNull(found.fromVintage)
+        assertEquals("", found.caveat)
     }
 
     /** A shelf of other producers' tech sheets is not evidence about this bottle. */
@@ -241,17 +246,34 @@ class NearVintageTest {
         )
     }
 
-    /** The bottle's own year in the sheet body is not another vintage. */
+    /** The bottle's own year is its own figure, and the card adds no caveat for it. */
     @Test
-    fun theBottlesOwnYearInTheSheetBodyIsNotAnAnswer() {
+    fun theBottlesOwnYearInTheSheetBodyIsItsOwnFigure() {
         val url = "https://www.artesawinery.com/20TempTechSheet.pdf"
         val sheet = "2020 Tempranillo Technical Data ALC: 14.1% by vol."
-        assertNull(
-            NearVintage.printed(
-                artesa,
-                listOf(hit("Tempranillo - Artesa Estate", "About the vineyard.", url)),
-                pages = mapOf(url to sheet)
-            )
+        val found = NearVintage.printed(
+            artesa,
+            listOf(hit("Tempranillo - Artesa Estate", "About the vineyard.", url)),
+            pages = mapOf(url to sheet)
         )
+        assertNotNull(found)
+        assertEquals(14.1, found!!.alcohol!!, 0.001)
+        assertNull(found.fromVintage)
+        assertEquals("", found.caveat)
+    }
+
+    /** A page printing both years gives the bottle's own one, not the neighbour it mentions. */
+    @Test
+    fun aPagePrintingBothYearsGivesTheBottlesOwn() {
+        val url = "https://shop.example.com/artesa-tempranillo"
+        val page = "Artesa Tempranillo 2017 was 13.5% vol. The 2020 is 14.1% by vol. and drinks now."
+        val found = NearVintage.printed(
+            artesa,
+            listOf(hit("Artesa Tempranillo 2020", "A Napa red.", url)),
+            pages = mapOf(url to page)
+        )
+        assertNotNull(found)
+        assertEquals(14.1, found!!.alcohol!!, 0.001)
+        assertNull(found.fromVintage)
     }
 }

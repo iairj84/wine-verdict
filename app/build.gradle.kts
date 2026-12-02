@@ -13,8 +13,8 @@ android {
         applicationId = "com.wineverdict.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 97
-        versionName = "1.2.82"
+        versionCode = 98
+        versionName = "1.2.83"
         resourceConfigurations += listOf("en")
         // The place question's town is settled by the region the phone reports, so that reader is
         // exercised on a real Android runtime: `./gradlew :app:connectedDebugAndroidTest`.

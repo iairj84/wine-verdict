@@ -147,6 +147,15 @@ internal fun missLine(wine: Wine, hits: List<WebLookup.Hit>): String {
  * app's miss line. In every case the model's sentence about the search is dropped: it is the
  * thing that changed between two scans of the same bottle.
  */
+/** The figure a page printed, joined to an answer the model gave without one. */
+internal fun withFigure(answer: SourcedNotes, figure: SourcedNotes?): SourcedNotes {
+    if (figure?.alcohol == null || answer.alcohol != null) return answer
+    // Another year's figure arrives with the year named, and that is the near-vintage pass's
+    // answer to give. Only this bottle's own figure joins silently — it is this bottle's number.
+    if (figure.fromVintage != null) return answer
+    return answer.copy(alcohol = figure.alcohol)
+}
+
 internal fun cardAnswer(wine: Wine, answer: SourcedNotes, hits: List<WebLookup.Hit>): SourcedNotes {
     if (answer.notes.isNotBlank()) return answer
     answer.fromVintage
@@ -367,7 +376,13 @@ class AiClient(
         val query = notesQuery(wine)
         val found = web.search(query)
         searched += found
-        val general = extractNotes(wine, query, found)
+        val (general, bodies) = extractNotesWithEvidence(wine, query, found)
+        // The figure is read from the pages, not left to the model: a page that prints this
+        // bottle's own year beside its ABV answers the gate whatever the model wrote about it.
+        val asked = withFigure(
+            general,
+            NearVintage.printed(wine, found, bodies.associate { it.first.url to it.second })
+        )
         if (general.notes.isNotBlank()) return general
         // The year on the label has no pages, but a neighbouring vintage of the same cuvée
         // usually does: a tech sheet prints the ABV, the place and the grapes, and none of those
@@ -378,12 +393,12 @@ class AiClient(
         // Neither pass found a note. The card still gets an answer where the pages gave facts —
         // the figure, the place — and the app's own sentence where they gave nothing, because the
         // general answer's sentence about the search is what changed between two scans.
-        if (general.settles) return cardAnswer(wine, general, searched)
+        if (general.settles) return cardAnswer(wine, asked, searched)
         producer?.takeIf { it.settles }?.let { return cardAnswer(wine, it, searched) }
         // The pages named the bottle and still described nothing: the producer's own site is the
         // last place left, and it is asked rather than giving up on a bottle the web does know.
-        if (!PageChoice.namesAny(found, wine)) return cardAnswer(wine, general, searched)
-        return cardAnswer(wine, producerSiteNotes(wine, searched) ?: general, searched)
+        if (!PageChoice.namesAny(found, wine)) return cardAnswer(wine, asked, searched)
+        return cardAnswer(wine, producerSiteNotes(wine, searched) ?: asked, searched)
     }
 
     /**
@@ -549,8 +564,12 @@ class AiClient(
      * [hits] is the producer pass's own ordering when one ran; otherwise the search runs here.
      * Either way the same pages are read and the same extraction is asked, so a bottle the
      * producer's page could not describe gets the same general answer it always did.
+     *
+     * The bodies are returned with the answer because the figure is read from them: a page that
+     * prints the bottle's own year beside its ABV is the gate's answer even when the model left
+     * the line empty ([withFigure]).
      */
-    private suspend fun extractNotes(
+    private suspend fun extractNotesWithEvidence(
         wine: Wine,
         query: String,
         hits: List<WebLookup.Hit>? = null,
@@ -571,7 +590,7 @@ class AiClient(
          * before the model is asked, and the model then gets the same bodies as evidence.
          */
         preRead: List<Pair<WebLookup.Hit, String>>? = null
-    ): SourcedNotes {
+    ): Pair<SourcedNotes, List<Pair<WebLookup.Hit, String>>> {
         val found = hits ?: web.search(query)
         if (found.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
         // Whose body is read: the pages that name this wine, not merely the ones the engine put
@@ -609,8 +628,18 @@ class AiClient(
             temperature = 0.2,
             maxTokens = 1600
         )
-        return parseExtraction(answer, known)
+        return parseExtraction(answer, known) to excerpts
     }
+
+    /** The answer alone, for the passes that do not read a figure out of the pages themselves. */
+    private suspend fun extractNotes(
+        wine: Wine,
+        query: String,
+        hits: List<WebLookup.Hit>? = null,
+        pages: Int = 4,
+        near: Boolean = false,
+        preRead: List<Pair<WebLookup.Hit, String>>? = null
+    ): SourcedNotes = extractNotesWithEvidence(wine, query, hits, pages, near, preRead).first
 
     /**
      * The bottle's own photograph, from the page that named it.

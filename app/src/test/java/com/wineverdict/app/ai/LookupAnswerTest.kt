@@ -134,6 +134,33 @@ class LookupAnswerTest {
         assertEquals(answer, refreshed)
     }
 
+    /** The page's own-year figure fills an answer the model left without one. */
+    @Test
+    fun aPagesOwnYearFigureFillsTheModelsBlank() {
+        val figure = SourcedNotes(notes = "", tags = emptyList(), sources = emptyList(), alcohol = 14.1)
+        assertEquals(14.1, withFigure(miss(), figure).alcohol!!, 0.001)
+    }
+
+    /** A figure the model already gave is never overwritten by a second read. */
+    @Test
+    fun anAnswerThatAlreadyHasAFigureKeepsIt() {
+        val figure = SourcedNotes(notes = "", tags = emptyList(), sources = emptyList(), alcohol = 14.1)
+        assertEquals(13.5, withFigure(miss(alcohol = 13.5), figure).alcohol!!, 0.001)
+    }
+
+    /** Another year's figure is the near-vintage pass's answer, not a silent join. */
+    @Test
+    fun anotherYearsFigureDoesNotJoinSilently() {
+        val figure = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            alcohol = 14.1,
+            fromVintage = 2017
+        )
+        assertEquals(null, withFigure(miss(), figure).alcohol)
+    }
+
     /** A failure is not an answer and is never kept. */
     @Test
     fun aFailureIsNotKept() = runBlocking {

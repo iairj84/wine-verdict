@@ -3,6 +3,27 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.83: the sheet's own fonts are followed, so its figure is readable
+
+1.2.82 opened the tech sheet and still left the 2020 Artesa without an ABV, and the card said
+*the technical sheet is the 2017 vintage* with no number under it. The reason was in the sheet:
+the 2017 Artesa PDF draws "14." in one font and the "1" in another whose byte is the glyph code
+`0x0012` — subset fonts, which is what InDesign and Illustrator embed in nearly every sheet. Read
+as bytes, the figure came out "14. 1" and the year "201 7", so no figure followed its year and the
+reader found nothing. It was never the bottle: it is how PDF text is written.
+
+So the reader follows the document now. It resolves each page's font resources and decodes the
+shown bytes through the font's own `/ToUnicode` map — `0012` is "1", `0018` is "7" — joins
+fragments the way the page draws them instead of spacing them apart, and puts a space only where
+the page moves. Encrypted files, scanned sheets and fonts with no map still read as nothing, and a
+PDF with no page tree keeps the old fallback.
+
+Two things follow for every bottle, not just this one. A page that prints the bottle's own year
+beside its ABV is now the answer, quietly, without the neighbouring-vintage caveat. And the
+ordinary lookup reads the figure out of the pages it already opened, joining it to the model's
+answer when the model left the line empty — so the number no longer depends on the model noticing
+it either.
+
 ### 1.2.82: the sheet itself is read, the card says one thing, one lookup per bottle
 
 Scanning the 2020 Artesa Tempranillo twice gave two different answers back to back: one run's

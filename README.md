@@ -24,7 +24,9 @@ Gemini or Groq — with your own key.
   saying which year it read and never taking that year's note. A model's "the pages are only the 2016 and 2017 sheets" no longer ends the lookup, a result line that prints the figure beside its year is read directly — and when the snippet
   carries no figure, the technical sheet itself is opened and read, because the figure sits in
   the PDF while the snippet is the vineyard paragraph — so the ABV does not depend on the model
-  agreeing to look at another vintage. The published note, its pages and
+  agreeing to look at another vintage. The sheet's own fonts are followed, so a figure split
+  across subset fonts — the way nearly every published sheet writes it — is read whole rather
+  than as `14. 1`. The published note, its pages and
   its drinking window are shown under **From the web**. When no page described the bottling, the
   sentence there is the app's — the other vintage the facts came from, the years the search named
   without a readable figure — so rescanning a bottle shows the same card, and **Look up again**
