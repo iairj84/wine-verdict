@@ -49,13 +49,25 @@ internal object NearVintage {
      * tech sheets is not evidence — and the figure has to sit beside a year that is not this
      * bottle's. The answer carries no note: flavour moves with the year, so a neighbouring sheet
      * supplies the figure and the sentence that says where it came from, nothing else.
+     *
+     * [pages] is the body text the caller already read for these hits, by URL. A tech sheet's
+     * figure sits in the sheet rather than the snippet — the snippet is the vineyard paragraph —
+     * so without the page behind it the figure is not there to find.
      */
-    fun printed(wine: Wine, hits: List<WebLookup.Hit>): SourcedNotes? {
+    fun printed(
+        wine: Wine,
+        hits: List<WebLookup.Hit>,
+        pages: Map<String, String> = emptyMap()
+    ): SourcedNotes? {
         val named = minOf(2, PageChoice.terms(wine).size)
         if (named == 0) return null
         for (hit in PageChoice.ordered(hits, wine)) {
             if (PageChoice.names(hit, wine) < named) continue
-            val fact = printedIn("${hit.title} ${hit.snippet}", wine.vintage) ?: continue
+            val text = buildString {
+                append(hit.title).append(' ').append(hit.snippet)
+                pages[hit.url]?.let { append('\n').append(it) }
+            }
+            val fact = printedIn(text, wine.vintage) ?: continue
             return SourcedNotes(
                 notes = "",
                 tags = emptyList(),

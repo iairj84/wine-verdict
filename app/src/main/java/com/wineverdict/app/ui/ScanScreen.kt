@@ -261,6 +261,9 @@ fun ScanScreen(onReview: () -> Unit) {
     var webLooking by remember { mutableStateOf(false) }
     var webProblem by remember { mutableStateOf("") }
     var webTry by remember { mutableStateOf(0) }
+    // "Look up again" is the only thing that pays for a second search: a rescan reuses the
+    // lookup the first scan kept, so the same bottle cannot come back with a different answer.
+    var webRefresh by remember { mutableStateOf(false) }
     val inHand = scan
         ?.takeIf { it.scene == Scene.BOTTLE }
         ?.bottles?.singleOrNull { it.usable }
@@ -277,8 +280,10 @@ fun ScanScreen(onReview: () -> Unit) {
         webFacts = null
         webProblem = ""
         webLooking = true
+        val refresh = webRefresh
+        webRefresh = false
         try {
-            val found = withTimeoutOrNull(WEB_LOOKUP_MS) { AppGraph.ai.sourcedNotes(bottle) }
+            val found = withTimeoutOrNull(WEB_LOOKUP_MS) { AppGraph.ai.sourcedNotes(bottle, refresh) }
             if (found == null) {
                 webProblem = "The web lookup did not finish in ${WEB_LOOKUP_MS / 1000} seconds."
             } else {
@@ -1669,7 +1674,7 @@ val idWine = remember(result) { result.bottles.associate { it.wine.id to it.wine
                             web = webFacts,
                             webLooking = webLooking,
                             webProblem = webProblem,
-                            onLookUp = { webTry += 1 },
+                            onLookUp = { webRefresh = true; webTry += 1 },
                             reReading = reReading,
                             onReRead = { reRead() },
                             onReview = {

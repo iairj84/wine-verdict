@@ -19,7 +19,8 @@ import org.junit.Test
  * 1.2.80 shipped the pass but never reached it: the producer query answered "only technical sheets
  * for the 2016 and 2017 vintages", and a clear no settled the lookup before the year-less query
  * ran. 1.2.81 reads the figure out of the result line itself, so the number does not depend on the
- * model agreeing to look at another year.
+ * model agreeing to look at another year. 1.2.82 reads the sheet body too, because the figure
+ * sits in the PDF while the snippet is the vineyard paragraph.
  */
 class NearVintageTest {
 
@@ -209,5 +210,48 @@ class NearVintageTest {
             fromVintage = 2016
         )
         assertNull(NearVintage.settled(artesa, answer, printed)?.alcohol)
+    }
+
+    /** The figure sits in the sheet, not the snippet: the snippet is the vineyard paragraph. */
+    @Test
+    fun aFigureInTheSheetBodyIsTheAnswerWhenTheSnippetHasNone() {
+        val url = "https://www.artesawinery.com/17TempTechSheet.pdf"
+        val sheet = "2017 Tempranillo Technical Data ALC: 14.1% by vol. TA: 6.3 g/L pH: 3.70"
+        val found = NearVintage.printed(
+            artesa,
+            listOf(hit("Tempranillo - Artesa Estate", "About the vineyard, five distinct vineyards.", url)),
+            pages = mapOf(url to sheet)
+        )
+        assertNotNull(found)
+        assertEquals(2017, found!!.fromVintage)
+        assertEquals(14.1, found.alcohol!!, 0.001)
+    }
+
+    /** A sheet that prints no year lends no figure: an unattributable number is no fact. */
+    @Test
+    fun aFigureWithNoYearBesideItIsNoAnswer() {
+        val url = "https://www.artesawinery.com/TempTechSheet.pdf"
+        val sheet = "Tempranillo Technical Data ALC: 14.1% by vol."
+        assertNull(
+            NearVintage.printed(
+                artesa,
+                listOf(hit("Tempranillo - Artesa Estate", "About the vineyard.", url)),
+                pages = mapOf(url to sheet)
+            )
+        )
+    }
+
+    /** The bottle's own year in the sheet body is not another vintage. */
+    @Test
+    fun theBottlesOwnYearInTheSheetBodyIsNotAnAnswer() {
+        val url = "https://www.artesawinery.com/20TempTechSheet.pdf"
+        val sheet = "2020 Tempranillo Technical Data ALC: 14.1% by vol."
+        assertNull(
+            NearVintage.printed(
+                artesa,
+                listOf(hit("Tempranillo - Artesa Estate", "About the vineyard.", url)),
+                pages = mapOf(url to sheet)
+            )
+        )
     }
 }

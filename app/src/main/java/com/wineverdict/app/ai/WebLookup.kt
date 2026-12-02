@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -57,6 +58,12 @@ class WebLookup {
         "divider", "capsule", "candle", "vineyard", "medal", "award", "shelf", "newsletter",
         "map", "gift", "menu", "cart", "arrow", "star", "glass", "scene"
     )
+
+    /** A page body is read this far: half a megabyte is head, menu and the wine. */
+    private val MAX_HTML_BYTES = 600_000
+
+    /** A tech-sheet PDF is read this far: sheets are small, and their text comes first. */
+    private val MAX_PDF_BYTES = 4_000_000
 
     private val WORD_SPLIT = Regex("[^0-9a-z\\u00C0-\\u00FF]+")
 
@@ -120,9 +127,18 @@ class WebLookup {
         "(?i)(anomaly|captcha|unusual traffic|javascript is required|challenge)"
     )
 
-    /** The readable text of one page, up to [limit] characters. Empty when it cannot be used. */
+    /**
+     * The readable text of one page, up to [limit] characters. Empty when it cannot be used.
+     *
+     * A tech sheet is a PDF, and the figure the lookup wants sits inside it while the snippet
+     * carries the vineyard paragraph instead — so a PDF's content streams are read ([PdfText])
+     * rather than refused. A scanned sheet or an encrypted one still reads as nothing, and the
+     * hit contributes its snippet the way it always did.
+     */
     suspend fun pageText(url: String, limit: Int = 5000): String = withContext(Dispatchers.IO) {
-        val html = get(url).orEmpty()
+        val bytes = getBytes(url, MAX_PDF_BYTES) ?: return@withContext ""
+        if (PdfText.looksLikePdf(bytes)) return@withContext PdfText.extract(bytes).take(limit)
+        val html = String(bytes, 0, minOf(bytes.size, MAX_HTML_BYTES), Charsets.UTF_8)
         if (!looksLikeHtml(html)) return@withContext ""
         val withoutScripts = Regex(
             """(?is)<(script|style|noscript|svg|nav|footer|header|form|aside)[^>]*>.*?</\1>"""
@@ -136,13 +152,12 @@ class WebLookup {
     }
 
     /**
-     * Whether a fetched body is a page at all.
+     * Whether a fetched body is an HTML page at all.
      *
-     * A wine search returns tech sheets as PDFs — several of them, usually, and usually for
-     * another producer — and the fetch decodes those bytes as text. Stripped of tags that is a
-     * wall of binary, and handed it as page text the model does exactly what it is told: it
-     * reports that the text describes a different wine, which is true of the noise and tells the
-     * reader nothing. Empty is the honest answer, so the hit contributes its snippet and no body.
+     * A non-page used to read as a wall of binary once its bytes were decoded as text — handed
+     * that as page text, the model reports that the text describes a different wine, which is
+     * true of the noise and tells the reader nothing. Tech-sheet PDFs no longer go through here
+     * as pages at all: their text is read from the PDF itself ([PdfText]).
      */
     internal fun looksLikeHtml(body: String): Boolean {
         val head = body.take(2048)
@@ -345,6 +360,39 @@ class WebLookup {
                 snippet = snippets.getOrNull(index).orEmpty()
             )
         }
+    }
+
+    /**
+     * The raw bytes of one fetch, up to [maxBytes]. Capped on the way in: a shop page can be
+     * megabytes of menu, and a PDF carries its pictures after its words.
+     */
+    private fun getBytes(url: String, maxBytes: Int): ByteArray? = try {
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("User-Agent", userAgent)
+            .addHeader("Accept", "text/html,application/xhtml+xml;q=0.9,application/pdf;q=0.9,*/*;q=0.8")
+            .addHeader("Accept-Language", "en;q=0.9,fr;q=0.8")
+            .get()
+            .build()
+        http.newCall(request).execute().use { res ->
+            if (!res.isSuccessful) return null
+            val stream = res.body?.byteStream() ?: return null
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(32 * 1024)
+            var remaining = maxBytes
+            while (remaining > 0) {
+                val n = stream.read(buf, 0, minOf(buf.size, remaining))
+                if (n < 0) break
+                out.write(buf, 0, n)
+                remaining -= n
+            }
+            out.toByteArray()
+        }
+    } catch (e: IOException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        // Not a URL the fetcher can ask for: the readers treat it as an unreadable page.
+        null
     }
 
     private fun get(url: String): String? = try {

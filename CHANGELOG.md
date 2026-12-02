@@ -3,6 +3,24 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.82: the sheet itself is read, the card says one thing, one lookup per bottle
+
+Scanning the 2020 Artesa Tempranillo twice gave two different answers back to back: one run's
+*From the web* said the results only held the 2016 and 2017 sheets, the next said they did not
+confirm a Napa Valley 2020 at all. Both sentences were the extraction model's caveat — prose
+about the search, regenerated from a fresh result set on every scan — and the ABV stayed missing
+in both for the same reason: *ALC: 14.1% by vol.* sits inside the 2017 sheet's PDF while
+DuckDuckGo's snippet carries the vineyard paragraph, and the lookup refused PDFs as page text.
+
+So three changes. The sheet is opened and read (`PdfText` pulls the words out of the PDF's
+content streams — FlateDecode only, no library), and the near-vintage figure is matched against
+the sheet body as well as the snippet; the figure still needs its unit, the producer and cuvée,
+and a year beside it that is not the bottle's. The card no longer prints the model's commentary
+about the search: with no note, the sentence is the app's — the other vintage the facts came from,
+the years the search named without a readable figure, or the facts the pages did give with no
+tasting note. And one bottle is looked up once: the answer is kept under the bottle's identity
+and a rescan shows the same card, with **Look up again** the only thing that refreshes it.
+
 ### 1.2.81: the year-less pass actually runs, and reads the figure itself
 
 1.2.80 built the second, year-less pass for a wine whose own vintage has no pages, and the 2020

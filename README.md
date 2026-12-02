@@ -21,9 +21,15 @@ Gemini or Groq — with your own key.
   notes: the published ABV joins the alcohol gate (a figure the label printed always wins). When
   the vintage on the label has no pages of its own, the lookup asks again without the year and
   takes the stable facts — ABV, place, grapes — from a neighbouring vintage's technical sheet,
-  saying which year it read and never taking that year's note. A model's "the pages are only the 2016 and 2017 sheets" no longer ends the lookup, and a result line that prints the figure beside its year is read directly, so the ABV does not depend on the model agreeing to look at another vintage. The published note, its pages and
-  its drinking window are shown under **From the web**, with the lookup's own sentence when no
-  page described the bottling. Where neither the label nor the pages print a number, the verdict
+  saying which year it read and never taking that year's note. A model's "the pages are only the 2016 and 2017 sheets" no longer ends the lookup, a result line that prints the figure beside its year is read directly — and when the snippet
+  carries no figure, the technical sheet itself is opened and read, because the figure sits in
+  the PDF while the snippet is the vineyard paragraph — so the ABV does not depend on the model
+  agreeing to look at another vintage. The published note, its pages and
+  its drinking window are shown under **From the web**. When no page described the bottling, the
+  sentence there is the app's — the other vintage the facts came from, the years the search named
+  without a readable figure — so rescanning a bottle shows the same card, and **Look up again**
+  is the only thing that refreshes the lookup. Where neither the label nor the pages print a
+  number, the verdict
   uses what the wine almost always is — a Napa red at 13.8–14.5%, a still table wine as dry — and
   every such line says *usually*, because no front label prints an ABV, a sugar figure or a
   tasting word: the card no longer grades those absences. The place gate reads the narrower place
@@ -143,9 +149,11 @@ Gemini or Groq — with your own key.
   estimated. The producer's own tech sheet is asked for first and read before any shop's page,
   because it names the bottling and prints the figure in the producer's own words; when no producer
   page answers, the general web is asked exactly as before — unless those pages were read and the
-  model said plainly they describe a different wine, in which case its own sentence is kept and the
-  second search is skipped. The body of a page is read only when the page names the wine — a
-  tech-sheet query is mostly PDFs, and a PDF is not page text — and when the pages name the bottle
+  model said plainly they describe a different wine, in which case the lookup falls through to the
+  year-less pass and the producer's own site instead of printing the model's sentence about the
+  search. The body of a page is read only when the page names the wine — a
+  tech-sheet query is mostly PDFs, and a PDF's text is read from the PDF itself — and when the
+  pages name the bottle
   and still describe nothing, the producer's own site is searched for the cuvée as a last resort,
   with a misspelled producer name tolerated. When the answer's own caveat says the pages hold no
   description, its note is discarded and no page is credited to it — the lookup falls through
