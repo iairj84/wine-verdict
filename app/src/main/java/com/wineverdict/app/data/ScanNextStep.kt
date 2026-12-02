@@ -18,9 +18,9 @@ import com.wineverdict.app.model.Wine
  */
 object ScanNextStep {
 
-    fun line(wine: Wine, rules: PalateRules): String {
-        val row = GateRow.of(wine)
-        val gates = rules.verdicts(wine, dish = null)
+    fun line(wine: Wine, rules: PalateRules, typical: TypicalBottle? = null): String {
+        val row = GateRow.of(wine, typical)
+        val gates = rules.verdicts(wine, dish = null, typical = typical)
         fun verdict(id: GateId): GateVerdict =
             gates.firstOrNull { it.gate == id.title }?.verdict ?: GateVerdict.PASS
 

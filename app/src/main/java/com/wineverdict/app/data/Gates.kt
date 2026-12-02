@@ -113,7 +113,15 @@ data class GateRow(
     val priceUsd: Double? = null,
     val hasCoolSite: Boolean = false,
     val sugarGL: Double? = null,
-    val description: String = ""
+    val description: String = "",
+    /**
+     * What this kind of wine almost always carries, when the record itself holds no number. Only a
+     * shop card passes one ([TypicalBottle]): the gate then answers with the range and says
+     * "usually", so a typical is never read as the bottle's own figure. Null keeps the old answer.
+     */
+    val abvTypical: ClosedFloatingPointRange<Double>? = null,
+    /** The sugar a still table wine almost always carries; null when sweetness is the point. */
+    val sugarTypical: Double? = null
 ) {
     companion object {
         private val COOL_SITE = listOf(
@@ -122,7 +130,7 @@ data class GateRow(
         )
         private val VINEYARD = listOf("vineyard", "single vineyard", "vyd", "clos")
 
-        fun of(wine: Wine): GateRow {
+        fun of(wine: Wine, typical: TypicalBottle? = null): GateRow {
             val text = buildString {
                 append(wine.expertNotes).append(' ').append(wine.myNotes)
                 wine.flavorTags.forEach { append(' ').append(it) }
@@ -130,16 +138,46 @@ data class GateRow(
             val haystack = (text + " " + wine.appellation + " " + wine.region + " " +
                 wine.name + " " + wine.producer).lowercase()
             val name = (wine.name + " " + wine.appellation).lowercase()
+            // A broad front label hides the place the wine actually comes from, and the record's
+            // own prose — the lookup's note, or the model's knowledge of the bottle — usually
+            // names it: Napa Valley on the glass, Carneros in the note. The gate is about
+            // specificity, so it reads the narrower place when the label only gave the county.
+            val labelPlace = wine.appellation.trim().ifBlank { null }
+            val noted = notedPlace(text)
+            val place = if (noted != null &&
+                (labelPlace == null || labelPlace.lowercase() !in GateRegistry.SPECIFIC_PLACE)
+            ) {
+                noted
+            } else {
+                labelPlace
+            }
             return GateRow(
                 abv = wine.alcohol,
-                appellation = wine.appellation.trim().ifBlank { null },
+                appellation = place,
                 vineyard = VINEYARD.firstOrNull { it in name }?.let { wine.name.trim() },
                 producer = wine.producer.trim().ifBlank { null },
                 priceUsd = wine.price,
                 hasCoolSite = COOL_SITE.any { it in haystack },
                 sugarGL = sugarOf(wine.type, text.lowercase()),
-                description = text
+                description = text,
+                abvTypical = typical?.abv,
+                sugarTypical = typical?.sugarGL
             )
+        }
+
+        /**
+         * The most specific place the record's prose names, when it names one. Read from the note
+         * only: a place mentioned in the taste text is a claim about where the wine comes from,
+         * and it is the one the front label could not make. Null when the prose names none.
+         */
+        private fun notedPlace(text: String): String? {
+            val lower = text.lowercase()
+            val token = GateRegistry.SPECIFIC_PLACE
+                .sortedByDescending { it.length }
+                .firstOrNull { it in lower } ?: return null
+            return token.split(' ').joinToString(" ") { word ->
+                word.replaceFirstChar { it.uppercaseChar() }
+            }
         }
 
         /**
@@ -217,9 +255,20 @@ object GateRegistry {
      * Cool, specific appellations. Deliberately short: an unlisted place is unknown, never a pass,
      * and this is not a substitute for an appellation database.
      */
-    private val SPECIFIC_PLACE = setOf(
+    internal val SPECIFIC_PLACE = setOf(
         "penedès", "alt penedès", "priorat", "rias baixas", "getariako txakolina",
-        "walla walla", "willamette", "howell mountain", "mayacamas range", "phinny hill"
+        "walla walla", "willamette", "howell mountain", "mayacamas range", "phinny hill",
+        // The sub-appellations a broad label hides, and the ones a lookup names instead of the
+        // county: cool sites and named places an appellation line can actually mean something by.
+        "carneros", "los carneros", "sonoma coast", "russian river valley", "sonoma valley",
+        "petaluma gap", "santa cruz mountains", "st. rita hills", "sta. rita hills",
+        "santa maria valley", "santa lucia highlands", "anderson valley", "chalk hill",
+        "dundee hills", "eola-amity hills", "ribbon ridge", "chehalem mountains",
+        "chablis", "sancerre", "pouilly-fumé", "pouilly-fume", "meursault",
+        "puligny-montrachet", "chassagne-montrachet", "gevrey-chambertin", "volnay",
+        "nuits-saint-georges", "côte-rôtie", "cote-rotie", "cornas", "hermitage",
+        "châteauneuf-du-pape", "chateauneuf-du-pape", "bandol", "barolo", "barbaresco",
+        "montalcino", "etna", "bierzo", "valdeorras", "mosel", "rheingau", "wachau", "kamptal"
     )
 
     /** The exact fail list from the authored rules. Restrained vanilla and toast are wanted. */
@@ -335,9 +384,13 @@ object GateRegistry {
             ?: return GateResult(spec.title, GateVerdict.UNKNOWN, "No alcohol ceiling was typed", spec.configured)
         // Compare on the printed one-decimal value, never on the raw float.
         val abv = row.abv?.let { round1(it) }
-            ?: return GateResult(
-                spec.title, GateVerdict.UNKNOWN, "ABV unknown — check the label", spec.configured
-            )
+        if (abv == null) {
+            val typical = row.abvTypical
+                ?: return GateResult(
+                    spec.title, GateVerdict.UNKNOWN, "ABV unknown — check the label", spec.configured
+                )
+            return typicalAlcohol(typical, ceiling, spec)
+        }
         val printed = fmt(abv)
         return when {
             abv <= ceiling -> GateResult(
@@ -373,6 +426,51 @@ object GateRegistry {
         }
     }
 
+    /**
+     * The alcohol gate answered from what this kind of wine usually carries.
+     *
+     * The label prints no ABV, so the alternative to this was "ABV unknown — check the label" on
+     * every bottle in the shop. The range is the honest form of the answer: a Napa red is 13.8–14.5%
+     * and a Mosel Riesling is 11.0–12.5%, and the line says "usually" so nobody reads it as the
+     * bottle's own number. A range that sits entirely under the ceiling passes; one entirely over
+     * 14.5% fails; anything straddling is conditional and names the side that is uncertain.
+     */
+    private fun typicalAlcohol(
+        typical: ClosedFloatingPointRange<Double>,
+        ceiling: Double,
+        spec: GateSpec
+    ): GateResult {
+        val low = fmt(round1(typical.start))
+        val high = fmt(round1(typical.endInclusive))
+        return when {
+            typical.endInclusive <= ceiling -> GateResult(
+                spec.title,
+                GateVerdict.PASS,
+                "usually $low–$high% — under your ${fmt(ceiling)}% ceiling",
+                spec.configured
+            )
+            typical.start > ABV_CEILING -> GateResult(
+                spec.title,
+                GateVerdict.FAIL,
+                "usually $low–$high% — over the ${fmt(ABV_CEILING)} ceiling, above your " +
+                    "${fmt(ceiling)}%",
+                spec.configured
+            )
+            typical.start > ceiling -> GateResult(
+                spec.title,
+                GateVerdict.CONDITIONAL,
+                "usually $low–$high% — over your ${fmt(ceiling)}% unless the label says otherwise",
+                spec.configured
+            )
+            else -> GateResult(
+                spec.title,
+                GateVerdict.CONDITIONAL,
+                "usually $low–$high% — under your ${fmt(ceiling)}% at the low end; the label settles it",
+                spec.configured
+            )
+        }
+    }
+
     private fun place(row: GateRow, spec: GateSpec): GateResult {
         if (!row.vineyard.isNullOrBlank()) {
             return GateResult(spec.title, GateVerdict.PASS, "${row.vineyard} is a named vineyard", spec.configured)
@@ -383,7 +481,9 @@ object GateRegistry {
             )
         val appellation = raw.lowercase()
         if (appellation in SPECIFIC_PLACE) {
-            return GateResult(spec.title, GateVerdict.PASS, "$appellation is specific", spec.configured)
+            return GateResult(
+                spec.title, GateVerdict.PASS, "$raw — a specific place", spec.configured
+            )
         }
         // The authored fail needs every half: a big appellation, an invented brand, no
         // vineyard, above $10. A real brand on the record — even a second label — withholds
@@ -409,9 +509,31 @@ object GateRegistry {
         val ceiling = spec.threshold?.value
             ?: return GateResult(spec.title, GateVerdict.UNKNOWN, "No sweetness answer", spec.configured)
         val sugar = row.sugarGL?.let { round1(it) }
-            ?: return GateResult(
-                spec.title, GateVerdict.UNKNOWN, "Residual sugar is not on the label", spec.configured
-            )
+        if (sugar == null) {
+            // Sugar is on no front label ever made, so the table-wine answer is the answer: a
+            // still wine under the user's g/L ceiling is dry, and the line says how it knows.
+            val typical = row.sugarTypical
+                ?: return GateResult(
+                    spec.title, GateVerdict.UNKNOWN, "Residual sugar is not on the label",
+                    spec.configured
+                )
+            return if (typical <= ceiling) {
+                GateResult(
+                    spec.title,
+                    GateVerdict.PASS,
+                    "dry table wine — about ${fmt(round1(typical))} g/L, under your " +
+                        "${fmt(ceiling)} g/L",
+                    spec.configured
+                )
+            } else {
+                GateResult(
+                    spec.title,
+                    GateVerdict.FAIL,
+                    "about ${fmt(round1(typical))} g/L — over your ${fmt(ceiling)} g/L",
+                    spec.configured
+                )
+            }
+        }
         val printed = fmt(sugar)
         return when {
             sugar <= ceiling -> GateResult(

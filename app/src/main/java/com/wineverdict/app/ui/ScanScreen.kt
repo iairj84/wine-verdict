@@ -93,6 +93,7 @@ import com.wineverdict.app.data.ScanQueue
 import com.wineverdict.app.data.ScanDebug
 import com.wineverdict.app.data.ScanNextStep
 import com.wineverdict.app.data.ScanTrace
+import com.wineverdict.app.data.TypicalBottle
 import com.wineverdict.app.data.TraceBuilder
 import com.wineverdict.app.model.ChatMessage
 import com.wineverdict.app.model.Wine
@@ -1761,12 +1762,13 @@ private fun LabelResult(
                 )
             }
         } else {
-            // A reply that leaves out `personal_fit` still shows what it read, but the app no
-            // longer manufactures a score for the bottle: the facts and the label text are the
-            // honest part, and the model's own verdict is shown only when it gave one.
+            // The confidence is about the reading and stays. The match score does not: it is the
+            // read's opinion of the front label, taken once, and nothing recomputes it when the
+            // lookup fills the ABV or the note — a number at the top of a card that never moves
+            // while everything under it does. The verdict is the score here, and it is built from
+            // the facts the card has now.
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill("confidence: ${result.confidence}")
-                result.fitScore?.let { Pill("AI match $it/5") }
             }
             Text(result.wine.title, style = MaterialTheme.typography.titleLarge)
             if (result.wine.subtitle.isNotBlank()) {
@@ -1780,8 +1782,12 @@ private fun LabelResult(
             // published ABV turns "the ceiling cannot be checked" into a real pass or a real fail;
             // the label's own facts always win over the page's.
             val wine = remember(result.wine, web) { ScanWeb.withFound(result.wine, web) }
+            // A front label prints no ABV and no sugar, so the verdict is built on what the lookup
+            // found and, where it found nothing, on what a wine of this kind almost always is. The
+            // label's own facts still win, and every typical prints "usually".
+            val typical = remember(wine) { TypicalBottle.of(wine) }
             // The same verdict a shelf card gets: a bottle in your hand is the usual shop moment.
-            VerdictBlock(wine, restaurant = false, why = result.fitReason)
+            VerdictBlock(wine, restaurant = false, why = result.fitReason, typical = typical)
             if (wine.hasSourcedWindow && wine.drinkWindowLabel != "unknown") {
                 LabeledValue("Drinking window", wine.drinkWindowLabel)
             }
@@ -1795,20 +1801,27 @@ private fun LabelResult(
                 )
             }
             // The record keeps the model's prose; the card strips the gate-number clauses, and an
-            // emptied note renders nothing rather than a blank paragraph under the verdict.
+            // emptied note renders nothing rather than a blank paragraph under the verdict. When
+            // the pages described the bottle, their note is the one worth reading, and the
+            // general-knowledge paragraph underneath it is the same bottle said twice.
             val scanNotes = remember(result.wine.expertNotes) {
                 ScanParsing.proseWithoutGateNumbers(result.wine.expertNotes)
             }
-            if (scanNotes.isNotBlank()) {
+            if (web?.notes.isNullOrBlank() && scanNotes.isNotBlank()) {
                 Text(scanNotes, style = MaterialTheme.typography.bodyMedium)
                 AiDisclaimer()
             }
-            if (result.labelText.isNotBlank()) {
+            // The transcription is a check on the reading, not a second title: when every line is
+            // already in the name and the subtitle above it, printing it again is four lines of
+            // the same bottle.
+            val labelLines = remember(result.labelText) { ScanParsing.labelLines(result.labelText) }
+            val said = (result.wine.title + " " + result.wine.subtitle).lowercase()
+            if (labelLines.any { it.trim().length > 2 && it.trim().lowercase() !in said }) {
                 Text("Text on the label", style = MaterialTheme.typography.labelMedium)
                 // Once, line per line: a second read's joined transcription of the same label is
                 // dropped rather than printed under the lines it repeats.
                 Text(
-                    ScanParsing.labelLines(result.labelText).joinToString("\n").take(600),
+                    labelLines.joinToString("\n").take(600),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1822,20 +1835,25 @@ private fun LabelResult(
             }
             // The box asks only for what a gate turns on. The model's own tip — "a photo of the
             // back label would reveal the volume and barcode" — named two fields no gate reads, so
-            // it is not repeated here; [ScanNextStep] derives the line from the gates instead.
-            SectionCard("To be sure") {
-                if (result.uncertainFields.isNotEmpty()) {
+            // it is not repeated here; [ScanNextStep] derives the line from the gates instead, and
+            // a bottle whose gates are already answered gets no box at all: an empty instruction
+            // is not worth a card.
+            val nextStep = ScanNextStep.line(wine, AppGraph.palate.rules, typical)
+            if (result.uncertainFields.isNotEmpty() || !nextStep.startsWith("Nothing further")) {
+                SectionCard("To be sure") {
+                    if (result.uncertainFields.isNotEmpty()) {
+                        Text(
+                            "Double-check: " + result.uncertainFields.joinToString(", ") + ".",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
-                        "Double-check: " + result.uncertainFields.joinToString(", ") + ".",
+                        nextStep,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(
-                    ScanNextStep.line(wine, AppGraph.palate.rules),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             Button(
                 onClick = onReview,
@@ -2168,7 +2186,9 @@ private fun VerdictBlock(
     hideAbvUnknown: Boolean = false,
     pick: ListPicks.Pick? = null,
     why: String = "",
-    adviceShown: Boolean = false
+    adviceShown: Boolean = false,
+    /** What this kind of wine usually carries, for a bottle whose label prints no numbers. */
+    typical: TypicalBottle? = null
 ) {
     val rules = AppGraph.palate.rules
     val profile = AppGraph.palate.profile.value
@@ -2197,7 +2217,7 @@ private fun VerdictBlock(
         }
         return
     }
-    val advice = remember(wine, rules, profile, cellar, restaurant) {
+    val advice = remember(wine, rules, profile, cellar, restaurant, typical) {
         BuyAdvice.forBottle(
             wine = wine,
             rules = rules,
@@ -2206,7 +2226,8 @@ private fun VerdictBlock(
             occasion = if (restaurant) BuyAdvice.Occasion.RESTAURANT else BuyAdvice.Occasion.SHOP,
             // A shelf scan has not been paired with anything: the standing food-context
             // answer is a meal category, not a dish, and must never clear the alcohol gate.
-            dish = null
+            dish = null,
+            typical = typical
         )
     }
     val leaving = advice.verdict == BuyAdvice.Verdict.LEAVE

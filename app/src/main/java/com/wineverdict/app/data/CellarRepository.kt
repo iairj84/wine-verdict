@@ -719,6 +719,20 @@ internal fun Wine.cleanPlaceholders(): Wine {
 internal fun Wine.withDetails(result: SourcedNotes, alcohol: Double?, now: Long): Wine {
     val note = result.notes.trim()
     val hasWindow = drinkFrom != null || drinkTo != null
+    // A page can name the place a label only narrows to a county: Napa Valley on the front,
+    // Carneros in the note. The label's words stay the identity, but the more specific place a
+    // page names is the one the place gate can use — a broad appellation was the gate's whole
+    // complaint, and the lookup is the answer to it. A page's broader place never replaces a
+    // narrower one the label already printed.
+    val foundPlace = result.appellation.trim()
+    val place = when {
+        foundPlace.isBlank() -> appellation
+        appellation.isBlank() -> foundPlace
+        appellation.equals(foundPlace, ignoreCase = true) -> appellation
+        result.region.trim().isNotBlank() &&
+            result.region.contains(appellation.trim(), ignoreCase = true) -> foundPlace
+        else -> appellation
+    }
     val windowSource = result.sources.joinToString(" ").trim().ifBlank { "web lookup" }
     return copy(
         alcohol = this.alcohol ?: alcohol,
@@ -727,7 +741,7 @@ internal fun Wine.withDetails(result: SourcedNotes, alcohol: Double?, now: Long)
         notesSource = if (note.isBlank()) notesSource else result.sources.joinToString(" ").trim(),
         country = country.ifBlank { result.country },
         region = region.ifBlank { result.region },
-        appellation = appellation.ifBlank { result.appellation },
+        appellation = place,
         grapes = if (grapes.isEmpty()) result.grapes else grapes,
         drinkFrom = if (hasWindow) drinkFrom else result.drinkFrom,
         drinkTo = if (hasWindow) drinkTo else result.drinkTo,

@@ -3,6 +3,40 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.79: judge the bottle, not the label's blanks
+
+A shop card was grading a complete set of unknowns. **ABV unknown — check the label**, *Residual
+sugar is not on the label*, *Style: no herbal, peppery or savoury signal on the label*: three lines
+about what a front label prints, not one about the wine, and the verdict was built on them. No
+front label ever printed a sugar figure or a tasting word, and many never print the ABV either —
+that is the back label, and often not even there.
+
+The lookup still runs first and a page's number still wins. Where it finds nothing, the card now
+answers from what the wine almost always is (`TypicalBottle`): a Napa red at 13.8–14.5%, a Mosel
+Riesling at 11.0–12.5%, a Douro Port at 18.0–20.5%, and every still table wine dry at about
+2.5 g/L. The alcohol gate compares that range with the ceiling the user typed — passing, failing
+or going conditional and naming the side that is uncertain — and the sugar gate stops asking a
+label for a number it has never carried. Both lines say *usually* or *about*: a typical is never
+passed off as the bottle's own reading, and the cellar page, which has no typicals, still says
+plainly what its record does not hold.
+
+The style gate now speaks only when the note does. A line that says nothing was printed is gone
+from the card; a note using a word the user avoids still fails the bottle. So is the duplicated
+"no ABV on the label, so the ceiling cannot be checked" line, which repeated the gate above it.
+
+**The place is looked up, not just accepted.** When the pages name a narrower place than the
+label, the record takes it — *Carneros* instead of *Napa Valley* — and when the record's own prose
+names one (the model's note for the Artesa Tempranillo says Carneros), the place gate reads that
+instead of printing *broad appellation, no vineyard named*. The vocabulary of cool, specific
+sub-appellations grew to the ones a lookup actually returns: Carneros, Sonoma Coast, Russian River
+Valley, Sta. Rita Hills, Dundee Hills, Chablis, Sancerre, Barolo, Etna, Mosel and the rest.
+
+The card is also shorter, for the same reason it was hard to read: the `AI match N/5` pill is gone
+(nothing re-scored it when the lookup answered, so the one number on the card never moved), the
+model's general paragraph is not printed under a published note that already describes the bottle,
+the label transcription is dropped when every line is already in the title and subtitle, and the
+**To be sure** box no longer appears to say that nothing further would move a gate.
+
 ### 1.2.78: the whole bottle the scan looked up comes with it
 
 1.2.77 read the whole bottle off the web and then kept one number. A shop scan's lookup answers the

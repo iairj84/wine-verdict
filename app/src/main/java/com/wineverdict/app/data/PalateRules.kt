@@ -52,15 +52,24 @@ data class PalateRules(
     fun verdicts(
         wine: Wine,
         dish: Dish? = null,
-        scope: GateScope = GateScope.PURCHASE
-    ): List<GateResult> = GateRegistry.evaluate(GateRow.of(wine), dish, specs(), scope)
+        scope: GateScope = GateScope.PURCHASE,
+        /**
+         * What this kind of wine usually carries, for the facts no front label prints. Only a
+         * shop card passes one: the gate answers with a range and says "usually", and the cellar
+         * keeps judging the record it actually holds.
+         */
+        typical: TypicalBottle? = null
+    ): List<GateResult> = GateRegistry.evaluate(GateRow.of(wine, typical), dish, specs(), scope)
 
     /**
      * The projection onto the gates that carry a number the user set. A cellar page shows these as
      * the rules being enforced; a gate with no threshold is not a rule yet.
      */
-    fun checks(wine: Wine, scope: GateScope = GateScope.PURCHASE): List<GateResult> =
-        verdicts(wine, scope = scope).filter { it.configured }
+    fun checks(
+        wine: Wine,
+        scope: GateScope = GateScope.PURCHASE,
+        typical: TypicalBottle? = null
+    ): List<GateResult> = verdicts(wine, scope = scope, typical = typical).filter { it.configured }
 
     fun verdictOf(gate: String, wine: Wine): GateVerdict =
         verdicts(wine).firstOrNull { it.gate == gate }?.verdict ?: GateVerdict.UNKNOWN

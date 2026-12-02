@@ -78,8 +78,8 @@ class InferredRulesTest {
         val rules = PalateRules(maxAlcohol = 13.5)
         val result = advice(zin(null), rules)
         assertEquals(BuyAdvice.Verdict.BUY, result.verdict)
-        // Said out loud, but as a gap: it is not allowed to move the verdict.
-        assertTrue(result.unknowns.any { it.contains("ABV") })
+        // Said out loud, in the gate's own line: it is not allowed to move the verdict.
+        assertTrue(result.reasons.any { it.contains("ABV unknown") })
     }
 
     @Test

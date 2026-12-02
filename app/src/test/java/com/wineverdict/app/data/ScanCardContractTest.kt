@@ -283,9 +283,11 @@ class ScanCardContractTest {
         assertTrue(alcohol.detail, alcohol.detail.contains("14.5%"))
     }
 
-    // 17. All four gates speak, in authored order, including a G4 that is not a pass.
+    // 17. The gates that speak are the ones about the wine, in authored order. Sugar and a tasting
+    // word are on no front label ever printed, so their absence is not a line on the card: 1.2.79
+    // stopped grading the label's blanks.
     @Test
-    fun everyGateSpeaksInAuthoredOrderIncludingG4() {
+    fun theGatesThatSpeakAreTheOnesAboutTheWine() {
         val dryRules = PalateRules(maxAlcohol = 14.0, maxSugar = 4.0)
         val wine = innisfree().copy(appellation = "Napa Valley", price = 25.0)
         val advice = BuyAdvice.forBottle(
@@ -293,12 +295,31 @@ class ScanCardContractTest {
             cellar = emptyList(), occasion = BuyAdvice.Occasion.SHOP, dish = null
         )
         val reasons = advice.reasons
-        assertEquals(reasons.joinToString("\n"), 4, reasons.size)
+        assertEquals(reasons.joinToString("\n"), 2, reasons.size)
         assertTrue(reasons[0], reasons[0].contains("at your ceiling"))
         assertTrue(reasons[1], reasons[1].contains("Napa Valley"))
-        assertTrue(reasons[2], reasons[2].contains("Residual sugar"))
-        assertTrue(reasons[3], reasons[3].contains("Style: no herbal, peppery or savoury"))
-        assertFalse("G4 is unknown here, not a pass", reasons[3].contains("kind of word wanted"))
+        val all = (reasons + advice.unknowns).joinToString("\n")
+        assertFalse(all, all.contains("Residual sugar"))
+        assertFalse(all, all.contains("no herbal, peppery or savoury"))
+    }
+
+    // 17b. The same bottle with the typicals a shop card passes: no number on the label, and the
+    // verdict is still spoken — "usually" for the ABV, "dry table wine" for the sugar — instead of
+    // two unknowns and an unchecked ceiling.
+    @Test
+    fun aLabelWithNoNumbersIsStillJudged() {
+        val dryRules = PalateRules(maxAlcohol = 14.0, maxSugar = 4.0)
+        val wine = innisfree().copy(alcohol = null, appellation = "Napa Valley", price = 25.0)
+        val advice = BuyAdvice.forBottle(
+            wine = wine, rules = dryRules, profile = PalateProfile(answers = emptyMap()),
+            cellar = emptyList(), occasion = BuyAdvice.Occasion.SHOP, dish = null,
+            typical = TypicalBottle.of(wine)
+        )
+        val all = (advice.reasons + advice.unknowns).joinToString("\n")
+        assertFalse(all, all.contains("ABV unknown"))
+        assertFalse(all, all.contains("cannot be checked"))
+        assertTrue(all, all.contains("usually 13.8–14.5%"))
+        assertTrue(all, all.contains("dry table wine"))
     }
 
     // 18. A G4 pass names the authored token that matched, so the pass is checkable.

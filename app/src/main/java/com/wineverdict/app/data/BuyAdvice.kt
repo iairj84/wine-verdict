@@ -93,7 +93,14 @@ object BuyAdvice {
         cellar: List<Wine>,
         occasion: Occasion,
         /** The dish this bottle is for, when one is known: it is what makes a 14.2% bottle a pass. */
-        dish: Dish? = null
+        dish: Dish? = null,
+        /**
+         * What this kind of wine usually carries, passed by a card about a bottle in the hand. A
+         * front label prints no ABV and no sugar, so the alternative was grading the label's
+         * blanks: "ABV unknown", "residual sugar is not on the label". With this the card answers
+         * with what the wine almost always is and says "usually". The cellar passes nothing.
+         */
+        typical: TypicalBottle? = null
     ): Advice {
         // Four buckets, because they are four different claims and only one of them can turn into
         // Buy it. `hard` walks away from the bottle, `against` advises against this evening,
@@ -111,21 +118,23 @@ object BuyAdvice {
         // in the brief now and no longer a test the app runs.
         // All four authored gates, in order, before anything is scored. A conditional is a pass
         // whose basis is printed, so it belongs with what the bottle clears.
-        val gates = rules.verdicts(wine, dish)
+        val gates = rules.verdicts(wine, dish, typical = typical)
         val gateUnknowns = mutableListOf<String>()
         gates.forEach { check ->
             when (check.verdict) {
                 GateVerdict.FAIL -> hard += check.detail
                 GateVerdict.PASS, GateVerdict.CONDITIONAL -> clears += check.detail
                 // An unchecked gate is not a demerit, but it is not silent either: every
-                // non-pass gate reaches the card as a line, in authored order.
-                GateVerdict.UNKNOWN -> gateUnknowns += check.detail
+                // non-pass gate reaches the card as a line, in authored order. Two of them are
+                // exceptions, because they are facts about the label and not about the wine:
+                // sugar is on no front label ever printed, and neither is a tasting word, so
+                // printing "not on the label" once per card says nothing twice. The style gate
+                // still fails a bottle whose note uses a word the user avoids.
+                GateVerdict.UNKNOWN -> when (check.gate) {
+                    GateId.G3_DRY.title, GateId.G4_STYLE.title -> Unit
+                    else -> gateUnknowns += check.detail
+                }
             }
-        }
-
-        // ABV is the reason a shop scan is worth more than a cellar page: the label prints it.
-        if (wine.alcohol == null && rules.maxAlcohol != null) {
-            unknowns += "no ABV on the label, so the ${fmt(rules.maxAlcohol)}% ceiling cannot be checked"
         }
 
         // A window with no source is absent, not unknown: neither the row nor the
@@ -258,5 +267,4 @@ object BuyAdvice {
         else -> null
     }
 
-    private fun fmt(value: Double): String = String.format(java.util.Locale.US, "%.1f", value)
 }
