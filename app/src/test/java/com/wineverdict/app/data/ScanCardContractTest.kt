@@ -229,6 +229,27 @@ class ScanCardContractTest {
         assertTrue(next, next.contains("dish"))
     }
 
+    // 13b. With no ABV on the record, the next step names the back label: a front label never
+    // prints one, so "if the label prints it" sent the user back to a photo that cannot answer.
+    @Test
+    fun anUnknownAbvNamesTheBackLabel() {
+        val wine = innisfree().copy(alcohol = null, appellation = "Napa Valley")
+        val next = ScanNextStep.line(wine, rules)
+        assertTrue(next, next.contains("back label"))
+        assertFalse(next, next.contains("if the label prints it"))
+    }
+
+    // 13c. A figure the lookup filled is not asked for again: the ABV line above the box already
+    // says which sheet it came from, so the box has nothing to add for G1.
+    @Test
+    fun aLookedUpAbvIsNotAskedForAgain() {
+        val wine = innisfree().copy(alcohol = 14.1, appellation = "Napa Valley")
+        val next = ScanNextStep.line(wine, rules)
+        assertFalse(next, next.contains("ABV"))
+        assertFalse(next, next.contains("back label"))
+        assertTrue(next, next.contains("dish"))
+    }
+
     // 14. When no missing fact could move a gate, the box says so instead of asking for a photo.
     @Test
     fun aSettledBottleIsNotSentToTakeAPhoto() {

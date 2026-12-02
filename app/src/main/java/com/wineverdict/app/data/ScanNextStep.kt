@@ -12,7 +12,7 @@ import com.wineverdict.app.model.Wine
  * state, and only that is named: a price cannot move the place gate — its fail needs all four
  * halves, so a real second label stays unknown whether the tag says $18 or $80 — and price is
  * only relevant when the app is deciding whether to order something, which is the Cellar path,
- * not this box. In practice that leaves the ABV when the label printed none, the place when the
+ * not this box. In practice that leaves the ABV off the back label when the record has none, the place when the
  * record has none, and the dish between the typed ceiling and 14.5%. When no missing fact could
  * move a gate, it says so instead of asking for a photo.
  */
@@ -33,7 +33,7 @@ object ScanNextStep {
         val ceiling = rules.maxAlcohol
         if (ceiling != null && verdict(GateId.G1_ALCOHOL) != GateVerdict.PASS) {
             if (row.abv == null) {
-                moves += "the ABV if the label prints it"
+                moves += "the ABV off the back label"
             } else if (row.abv > ceiling && row.abv <= GateRegistry.ABV_CEILING && !row.hasCoolSite) {
                 moves += "a dish, if you are eating"
             }

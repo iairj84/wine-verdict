@@ -3,6 +3,15 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.86: the To-be-sure box names the back label, not the front
+
+With no ABV on the record, the box said *Next: the ABV if the label prints it* — but the photo
+is of the front label, and a front label never prints an ABV. The line sent the user back to a
+picture that cannot answer. It now names the thing the user can actually do: *Next: the ABV off
+the back label.* Turn the bottle over and read it there. A figure the lookup filled is not asked
+for again — the ABV line above the box already says which sheet it came from (*the 2017 tech
+sheet, not this label*), so the box has nothing to add for G1 and only names the dish.
+
 ### 1.2.85: the scan is still there when you come back from the editor
 
 Tapping **Review and add to cellar** and then backing out to check the bottle against the card
