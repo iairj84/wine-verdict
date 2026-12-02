@@ -3,6 +3,8 @@ package com.wineverdict.app.ai
 import com.wineverdict.app.model.Wine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,10 +15,18 @@ import org.junit.Test
  * the 2020 Artesa Tempranillo had none, while its 2016 and 2017 sheets printed the ABV, the place
  * and the grapes. The lookup asks again without the year, and the answer has to say which year it
  * read so neither the card nor the record passes a 2017 sheet off as this bottle's.
+ *
+ * 1.2.80 shipped the pass but never reached it: the producer query answered "only technical sheets
+ * for the 2016 and 2017 vintages", and a clear no settled the lookup before the year-less query
+ * ran. 1.2.81 reads the figure out of the result line itself, so the number does not depend on the
+ * model agreeing to look at another year.
  */
 class NearVintageTest {
 
     private val artesa = Wine(producer = "Artesa", name = "Tempranillo", vintage = 2020)
+
+    private fun hit(title: String, snippet: String, url: String = "https://www.artesawinery.com/wines") =
+        WebLookup.Hit(title = title, url = url, snippet = snippet)
 
     @Test
     fun theYearIsWhatIsLeftOutOfTheSecondQuery() {
@@ -60,5 +70,144 @@ class NearVintageTest {
     fun vintageIsPartOfTheFieldBlock() {
         assertTrue(ExtractionAnswer.isFieldBlock("VINTAGE:\nABV:"))
         assertFalse(ExtractionAnswer.isFieldBlock("The 2017 sheet prints 14.5%, which is close."))
+    }
+
+    /** The result line the refusal was written about already prints the answer. */
+    @Test
+    fun aSnippetWithAnotherVintagesFigureIsTheAnswer() {
+        val found = NearVintage.printed(
+            artesa,
+            listOf(
+                hit(
+                    "2017 Tempranillo Technical Sheet | Artesa",
+                    "Artesa Tempranillo 2017 technical sheet: Alc. 14.5% vol, Carneros, Napa Valley."
+                )
+            )
+        )
+        assertNotNull(found)
+        assertEquals(2017, found?.fromVintage)
+        assertEquals(14.5, found!!.alcohol!!, 0.001)
+        assertEquals("The technical sheet is the 2017 vintage, not this bottle's.", found.caveat)
+        assertEquals("", found.notes)
+    }
+
+    /** A sheet for the bottle's own year is not a neighbouring vintage: that figure is not read here. */
+    @Test
+    fun theBottlesOwnYearIsNeverAnotherVintage() {
+        assertNull(
+            NearVintage.printed(
+                artesa,
+                listOf(hit("2020 Tempranillo | Artesa", "Artesa Tempranillo 2020, 14.2% vol."))
+            )
+        )
+    }
+
+    /** A shelf of other producers' tech sheets is not evidence about this bottle. */
+    @Test
+    fun aSnippetNamingAnotherProducerIsNotEvidence() {
+        assertNull(
+            NearVintage.printed(
+                artesa,
+                listOf(
+                    hit(
+                        "2017 Tempranillo Tech Sheet",
+                        "Bodegas Muga Tempranillo 2017, 13.5% vol.",
+                        url = "https://www.muga.es/tech-sheet-2017"
+                    )
+                )
+            )
+        )
+    }
+
+    /** A percentage needs its unit: "100% Tempranillo" and "5% new oak" are about something else. */
+    @Test
+    fun aNumberWithoutItsUnitIsNotAnAbv() {
+        assertNull(NearVintage.printedIn("2017 Artesa Tempranillo: 100% Tempranillo, 5% new oak.", 2020))
+    }
+
+    /** Without a year beside it the figure belongs to no sheet, so it is not printed. */
+    @Test
+    fun aFigureWithNoYearBesideItIsNotUsed() {
+        assertNull(NearVintage.printedIn("Artesa Tempranillo: 14.5% vol.", 2020))
+        val far = "Artesa Tempranillo 2017." + " x".repeat(80) + " Alc. 14.5% vol."
+        assertNull(NearVintage.printedIn(far, 2020))
+    }
+
+    /** Every shape a sheet uses: decimal comma, "alc.", "by vol.". */
+    @Test
+    fun theCommaAndTheAlcByVolFormsAreRead() {
+        assertEquals(13.5, NearVintage.printedIn("Riesling 2016 — 13,5 % vol", 2019)?.alcohol)
+        assertEquals(14.1, NearVintage.printedIn("2015 Tempranillo. ALC 14.1% BY VOL", 2018)?.alcohol)
+    }
+
+    /** A line naming two years lends its figure to the nearer one, and never to the bottle's own. */
+    @Test
+    fun theClosestYearOwnsTheFigure() {
+        val printed = NearVintage.printedIn("2016 tech sheet 14.5% vol, older than the 2017 one", 2014)
+        assertEquals(2016, printed?.vintage)
+    }
+
+    /** The model's "no" is replaced by the figure the results printed. */
+    @Test
+    fun aRefusalIsReplacedByTheFigureBehindIt() {
+        val refused = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            caveat = "The search results only contain technical sheets for the 2016 and 2017 vintages.",
+            refused = true
+        )
+        val printed = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            caveat = "The technical sheet is the 2017 vintage, not this bottle's.",
+            alcohol = 14.5,
+            fromVintage = 2017
+        )
+        assertEquals(printed, NearVintage.settled(artesa, refused, printed))
+    }
+
+    /** The model's place and grapes are kept, and the same year's figure is joined to them. */
+    @Test
+    fun aModelsFactsKeepTheirPlaceAndBorrowTheSameYearsFigure() {
+        val answer = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            appellation = "Carneros",
+            grapes = listOf("Tempranillo"),
+            fromVintage = 2017
+        )
+        val printed = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            alcohol = 14.5,
+            fromVintage = 2017
+        )
+        val settled = NearVintage.settled(artesa, answer, printed)
+        assertEquals("Carneros", settled?.appellation)
+        assertEquals(14.5, settled!!.alcohol!!, 0.001)
+    }
+
+    /** Another year's figure is never attached to an answer about a different year. */
+    @Test
+    fun anotherYearsFigureIsNotAttachedToThisAnswer() {
+        val answer = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            appellation = "Carneros",
+            fromVintage = 2017
+        )
+        val printed = SourcedNotes(
+            notes = "",
+            tags = emptyList(),
+            sources = emptyList(),
+            alcohol = 14.5,
+            fromVintage = 2016
+        )
+        assertNull(NearVintage.settled(artesa, answer, printed)?.alcohol)
     }
 }

@@ -257,16 +257,27 @@ class AiClient(
      * nothing, and the note keeps the URLs it came from.
      */
     suspend fun sourcedNotes(wine: Wine): SourcedNotes = withContext(Dispatchers.IO) {
-        producerNotes(wine)?.let { return@withContext it }
+        val producer = producerNotes(wine)
+        // A note is the answer. A clear no is not the end of the lookup any more: the usual reason
+        // for one is that the only pages are technical sheets for other vintages of this same
+        // cuvee, and those are exactly what the year-less pass reads. 1.2.80 stopped on the refusal
+        // instead, so the 2020 Artesa card still said "only technical sheets for the 2016 and 2017
+        // vintages" with no ABV while those sheets printed it.
+        if (producer?.notes?.isNotBlank() == true) return@withContext producer
         val query = notesQuery(wine)
         val found = web.search(query)
         val general = extractNotes(wine, query, found)
-        if (general.settles) return@withContext general
+        if (general.notes.isNotBlank()) return@withContext general
         // The year on the label has no pages, but a neighbouring vintage of the same cuvée
         // usually does: a tech sheet prints the ABV, the place and the grapes, and none of those
         // moves between years the way the flavour does. Asked before the producer's site because
-        // the year-less query is what surfaces those sheets in the first place.
-        nearVintageNotes(wine)?.let { return@withContext it }
+        // the year-less query is what surfaces those sheets in the first place, and the results
+        // already in hand are read first so a printed figure costs no second request.
+        nearVintageNotes(wine, found)?.let { return@withContext it }
+        // Neither pass found a note. The general answer's own sentence about the pages explains
+        // more than the producer pass's does, so it goes first and the producer's is the fallback.
+        if (general.settles) return@withContext general
+        producer?.takeIf { it.settles }?.let { return@withContext it }
         // The pages named the bottle and still described nothing: the producer's own site is the
         // last place left, and it is asked rather than giving up on a bottle the web does know.
         if (!PageChoice.namesAny(found, wine)) return@withContext general
@@ -281,9 +292,10 @@ class AiClient(
      * same way; anything else — no hits, thin pages, an unreadable answer — just means the
      * producer published nothing usable, and the general web is still worth asking.
      *
-     * A clear no with a reason is not null. Those pages were read and the model named what was
-     * wrong with them, so that sentence is the answer: asking the same web again only replaces
-     * it with the second query's vaguer miss and costs two requests to say less.
+     * A clear no with a reason is not null, but it no longer ends the lookup: those pages were
+     * read and the model named what was wrong with them, and what is often wrong is that they are
+     * the 2016 and 2017 sheets — the answer the year-less pass exists for. The sentence is kept as
+     * the fallback for when nothing better turns up.
      */
     private suspend fun producerNotes(wine: Wine): SourcedNotes? {
         if (wine.producer.isBlank()) return null
@@ -340,21 +352,37 @@ class AiClient(
      * query is asked again without the year, and the answer has to name the year it read
      * ([SourcedNotes.fromVintage]) — a sheet from 2017 may state the ABV, never the 2020 note.
      *
-     * Null is a miss: no pages, or pages that named nothing stable. The general answer is kept.
+     * The results already in hand are read first ([NearVintage.printed]): a snippet that prints
+     * another year's figure beside that year is the whole answer, so no second request is made for
+     * it. The year-less search is made only when they hold none, and its snippets are read the same
+     * way before the model is asked — a model left to judge another year against the identity used
+     * to write "not the 2020 vintage" and stop.
+     *
+     * Null is a miss: no pages, no figure tied to a year, or pages that named nothing stable. The
+     * general answer is kept.
      */
-    private suspend fun nearVintageNotes(wine: Wine): SourcedNotes? {
+    private suspend fun nearVintageNotes(
+        wine: Wine,
+        seeds: List<WebLookup.Hit>
+    ): SourcedNotes? {
         if (wine.vintage == null) return null
+        NearVintage.printed(wine, seeds)?.let { return it }
         return try {
             val query = ProducerLookup.nearQuery(wine)
             val hits = web.search(query)
             if (hits.isEmpty()) return null
             // Snippets only: the sheets that answer are PDFs, which are not pages the app can
             // read, and their figures are in the result text that found them.
-            extractNotes(wine, query, hits, pages = 0).takeIf { answer ->
-                answer.fromVintage != null && answer.fromVintage != wine.vintage &&
-                    (answer.alcohol != null || answer.appellation.isNotBlank() ||
-                        answer.grapes.isNotEmpty())
+            val printed = NearVintage.printed(wine, hits)
+            val answer = try {
+                extractNotes(wine, query, hits, pages = 0, near = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AiException) {
+                // An unreadable answer is not a miss when a snippet printed the figure.
+                null
             }
+            NearVintage.settled(wine, answer, printed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: AiException) {
@@ -399,7 +427,12 @@ class AiClient(
          * in the result snippet anyway — so the third search of a miss costs one small call
          * instead of four page fetches the scan's budget cannot spare.
          */
-        pages: Int = 4
+        pages: Int = 4,
+        /**
+         * Whether the query left the year out on purpose ([nearVintageNotes]). Said to the model,
+         * because a sheet of another vintage is a miss only by accident otherwise.
+         */
+        near: Boolean = false
     ): SourcedNotes {
         val found = hits ?: web.search(query)
         if (found.isEmpty()) throw AiException("The web had nothing for \"$query\". Nothing was saved.")
@@ -430,7 +463,7 @@ class AiClient(
             }
         }
         val answer = complete(
-            system = extractPrompt(wine),
+            system = extractPrompt(wine, near),
             turns = listOf(ChatMessage(role = "user", text = evidence)),
             jsonMode = false,
             thinking = Thinking.OFF,
@@ -843,7 +876,7 @@ class AiClient(
         add("tasting notes")
     }.joinToString(" ")
 
-    private fun extractPrompt(wine: Wine): String {
+    private fun extractPrompt(wine: Wine, near: Boolean = false): String {
         val identity = buildList {
             add("producer: ${wine.producer.ifBlank { "unknown" }}")
             if (wine.name.isNotBlank()) add("cuvee: ${wine.name}")
@@ -854,12 +887,24 @@ class AiClient(
             if (wine.grapes.isNotEmpty()) add("grapes: ${wine.grapes.joinToString(", ")}")
             add("type: ${wine.type.label}")
         }.joinToString("\n")
+        // A year-less query is meant to return other vintages, and a model left to judge that by
+        // the year in the identity writes "not the 2020 vintage" and stops. So the pass says what
+        // it is asking for, in the same terms the shape below uses.
+        val nearRule = if (near) """
+        - This query left the year out on purpose: the results are the technical sheets of this
+          same producer and cuvee in other vintages. That is what this pass is for, not a
+          mismatch. Fill ABV, COUNTRY, REGION, APPELLATION and GRAPES from them, print the sheet's
+          year in VINTAGE, and leave NOTE, TAGS and DRINK empty. MATCH: no only when the pages are
+          a different producer or a different wine.
+        """.trimIndent() else ""
         return """
         You are reading search results and page text that were fetched for one bottle. Report only
         what those pages say about this wine. You have no other knowledge to fall back on: if the
         text is thin, the note is thin, and if it describes a different wine, it is not a match.
 
         $identity
+
+        $nearRule
 
         Reply in exactly this shape and nothing else. No preamble, no markdown, no JSON:
 

@@ -7,9 +7,10 @@ import org.junit.Test
 /**
  * When a lookup's answer ends the lookup.
  *
- * The producer pass and the general query are two searches of the same web. A note ends it, and so
- * does a plain "no" with a reason — that sentence is the answer, and asking again only replaces it
- * with the second query's vaguer miss (1.2.73 showed that on the 2023 Viognier).
+ * The producer pass and the general query are two searches of the same web. A note ends it, and a
+ * plain "no" with a reason settles it too — that sentence is worth printing rather than an empty
+ * card. Since 1.2.81 it is printed only after the year-less pass has had its say, because a "no"
+ * about the bottle's own year usually means the pages are other vintages' technical sheets.
  */
 class SourcedNotesTest {
 

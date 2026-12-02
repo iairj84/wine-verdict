@@ -3,6 +3,26 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.81: the year-less pass actually runs, and reads the figure itself
+
+1.2.80 built the second, year-less pass for a wine whose own vintage has no pages, and the 2020
+Artesa Tempranillo still came back with no ABV and the same sentence: *the provided search results
+only contain technical sheets for the 2016 and 2017 vintages, not the 2020*. The pass was never
+reached. The producer query answered with a clear "no", a clear no settles the lookup by design,
+and the lookup returned that sentence before the year-less query was ever asked.
+
+So a clear no no longer ends the lookup. It is kept as the fallback and printed only when the
+year-less pass has nothing either. And the pass no longer depends on the model agreeing to look at
+another year: a search result that prints *2017 Tempranillo ... 14.5% vol* is read directly
+(`NearVintage`) — the figure is taken only when its unit is printed, the result names this producer
+and this cuvée, and a year sits beside the figure that is not the bottle's own. The nearest such
+year owns the figure, so a line listing six vintages cannot lend 2016's number to 2017. When the
+model does answer, its place and grapes are kept and the same year's figure is joined to them; when
+it writes a refusal, the snippet behind the refusal replaces it. The card then says *ABV 14.5% —
+the 2017 tech sheet, not this label.*, and the year-less prompt now says plainly that it left the
+year out on purpose, which is what stops the model judging the sheets by the vintage in the
+identity.
+
 ### 1.2.80: a neighbouring vintage's tech sheet answers what this year's label cannot
 
 A young vintage often has no page of its own while the two before it do. The 2020 Artesa

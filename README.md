@@ -21,7 +21,7 @@ Gemini or Groq — with your own key.
   notes: the published ABV joins the alcohol gate (a figure the label printed always wins). When
   the vintage on the label has no pages of its own, the lookup asks again without the year and
   takes the stable facts — ABV, place, grapes — from a neighbouring vintage's technical sheet,
-  saying which year it read and never taking that year's note. The published note, its pages and
+  saying which year it read and never taking that year's note. A model's "the pages are only the 2016 and 2017 sheets" no longer ends the lookup, and a result line that prints the figure beside its year is read directly, so the ABV does not depend on the model agreeing to look at another vintage. The published note, its pages and
   its drinking window are shown under **From the web**, with the lookup's own sentence when no
   page described the bottling. Where neither the label nor the pages print a number, the verdict
   uses what the wine almost always is — a Napa red at 13.8–14.5%, a still table wine as dry — and
