@@ -260,9 +260,6 @@ object PlaceScout {
             "tasting rooms?|wineries|bistros?|taverns?|brasseries?|tapas)\\b"
     )
 
-    /** Eating out. Weaker than [VENUE]: a dinner at home is a cellar question. */
-    private val OUTING = Regex("(?i)\\b(dinner|lunch|brunch|supper|eat out|eating out|night out|meal out)\\b")
-
     /**
      * "Where should I go…", with no venue noun at all.
      *
@@ -299,23 +296,25 @@ object PlaceScout {
     /**
      * Whether this question is about somewhere to go, and where.
      *
-     * A false positive is the expensive mistake: it would send "what do I open with dinner" to the
-     * web and come back with restaurants. So the question needs a venue noun, or an outing plus a
-     * place-seeking word, and a bottle verb without a venue noun means it is the cellar's question.
+     * A false positive is the expensive mistake. Ask is one box for any question, and a phone
+     * asking "best wine with a steak dinner" matched "dinner" as an outing and "best" as asking
+     * for a place — the lookup went out with no town and answered about "that town". So the
+     * lookup runs only when the question clearly asks where to go: a venue noun, or the
+     * where-to-go shape ("where should I go …"). A dinner word alone is a cellar question, and a
+     * bottle verb without a venue noun is the cellar's.
      */
     fun ask(text: String): Ask? {
         val question = text.trim()
         if (question.isBlank()) return null
         val venue = VENUE.containsMatchIn(question)
-        val outing = OUTING.containsMatchIn(question)
-        // Going out for wine, phrased without either noun: "where should I go … for good wine"
-        // is a place question and used to be answered from the cellar's own memory instead.
-        val goingOut = GO_OUT.containsMatchIn(question) && WINE_OUT.containsMatchIn(question)
+        // Asking where to eat, go or drink is the shape of a place question even with no venue
+        // noun in it: "where should I go for good wine" or "where should I eat dinner in …".
+        val whereGo = GO_OUT.containsMatchIn(question)
+        val goingOut = whereGo && WINE_OUT.containsMatchIn(question)
         val bottle = BOTTLE.containsMatchIn(question)
-        if (!venue && !outing && !goingOut) return null
-        // A dinner question is only about a place when it also asks where, and says nothing about
-        // opening a bottle: "what should I drink with dinner" is the cellar.
-        if (!venue && !goingOut && bottle) return null
+        if (!venue && !whereGo) return null
+        // A question about opening a bottle is the cellar's, whatever the wording.
+        if (!venue && bottle) return null
         val asking = ASKING.containsMatchIn(question) || goingOut ||
             (venue && question.contains('?') && !bottle)
         if (!asking) return null
@@ -866,6 +865,10 @@ object PlaceScout {
                     where = where,
                     basis = "your phone says you are in ${region?.words?.ifBlank { where }}"
                 )
+            } else if (ask.where.isBlank()) {
+                // No town named and not "near me": ask which town before looking anything up, so
+                // the reply never speaks of a town called "that town".
+                return Report(ask, emptyList(), Picks(), region = region)
             } else {
                 when (val choice = chooseTown(ask.where, region, sources.towns(ask))) {
                     is Choice.One -> {

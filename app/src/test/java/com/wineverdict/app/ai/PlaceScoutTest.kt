@@ -45,6 +45,32 @@ class PlaceScoutTest {
     }
 
     @Test
+    fun aPairingQuestionIsNotSentToThePlaceLookup() {
+        // From a real screenshot: Ask is one box for any question, and "best wine with a steak
+        // dinner" matched "dinner" as an outing and "best" as asking for a place, so it went
+        // looking for a town and answered "I could not find a town called \"that town\"".
+        assertNull(place("best wine with a steak dinner"))
+        assertNull(place("best wine for a steak dinner?"))
+        assertNull(place("what is the best wine with dinner tonight?"))
+    }
+
+    @Test
+    fun aWhereToGoQuestionNamingNoTownAsksForOne() = runBlocking {
+        val ask = place("where should I go for good wine tonight")
+        assertNotNull("a where-to-go question is still a place question", ask)
+        val sources = object : PlaceScout.Sources {
+            override suspend fun region(): Region? = null
+            override suspend fun towns(ask: PlaceScout.Ask) = emptyList<PlaceScout.Town>()
+            override suspend fun discover(ask: PlaceScout.Ask, box: String) = emptyList<PlaceScout.Venue>()
+            override suspend fun page(url: String) = ""
+            override suspend fun pick(system: String, evidence: String) = ""
+        }
+        val text = PlaceScout.research(ask!!, sources).text()
+        assertTrue("the reply should ask which town: $text", text.contains("I need the town"))
+        assertFalse("the reply should not say \"that town\": $text", text.contains("that town"))
+    }
+
+    @Test
     fun aWineBarWorthTryingIsAPlaceQuestion() {
         val ask = place("Any wine bars worth trying in Lisbon?")
         assertNotNull(ask)

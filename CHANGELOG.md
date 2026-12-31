@@ -3,6 +3,19 @@
 Newest first. Wine Verdict 1.0.0 restarted the version line when the app was renamed from
 Vinoteca, so every 1.0.x entry is newer than the 1.7.x entries below it.
 
+### 1.2.87: Ask sends only clear where-to-go questions to the place lookup
+
+Ask is one box for any question, and a question like *best wine with a steak dinner* does not
+ask about a town. But "dinner" counted as eating out and "best" as asking for somewhere, so the
+app ran the place lookup with no town named. The lookup got an empty name and answered
+*I could not find a town called "that town" on the map*.
+
+The place lookup now runs only when the question clearly asks where to go: a venue noun (bar,
+shop, restaurant) or a where-to-go shape (*where should I go …*). Any other question goes to the
+normal answer, so a pairing question gets a pairing answer and the steak still reaches the dish
+check. A where-to-go question that names no town now asks which town instead of saying "that
+town".
+
 ### 1.2.86: the To-be-sure box names the back label, not the front
 
 With no ABV on the record, the box said *Next: the ABV if the label prints it* — but the photo

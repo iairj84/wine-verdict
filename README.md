@@ -243,7 +243,11 @@ Gemini or Groq — with your own key.
   one and the address from the other, and a place the map tags as a wine bar or wine shop is read
   before a pub that happens to list wine. A place question is **not** judged by
   the taste file: a wine bar is a wine bar whatever is in the cellar at home, so that question reads
-  the place and its reviews, never your bottles. Grounding asks for three fields per line — `Place
+  the place and its reviews, never your bottles. The lookup runs only for a clear where-to-go
+  question — a venue noun (bar, shop, restaurant) or the shape *where should I go …* — because
+  Ask is one box for anything: a pairing question (*best wine with a steak dinner*) stays in the
+  cellar chat, and a where-to-go question with no town asks which town rather than answering
+  about "that town". Grounding asks for three fields per line — `Place
   Name | Town | what reviewers say about it` — and the reviewer clause is what the reply quotes back.
   A place is only offered to the sommelier after its own page loaded and named the place; a page that
   says *permanently closed*, *closed for good* or *closed in 2023* removes it (but *closed Sundays*
